@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ubrnatural — Interactive Portfolio</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #080706;
+      --text: #f5f5f7;
+      --muted: rgba(245, 245, 247, 0.56);
+      --pill-bg: #f5f5f7;
+      --pill-text: #0b0b0e;
+      --glass: rgba(18, 18, 22, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #canvas-container.dragging {
+      cursor: grabbing;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse 75% 68% at 50% 52%, transparent 40%, rgba(0, 0, 0, 0.68) 100%);
+      z-index: 2;
+    }
+
+    header.topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 32px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      cursor: pointer;
+      pointer-events: auto;
+      background: none;
+      border: none;
+      padding: 4px 2px;
+      transition: opacity 0.25s ease;
+    }
+
+    .brand:hover {
+      opacity: 0.78;
+    }
+
+    .brand svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .cta-btn {
+      pointer-events: auto;
+      background: var(--pill-bg);
+      color: var(--pill-text);
+      border: none;
+      border-radius: 999px;
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-1px) scale(1.02);
+      background: #ffffff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.98);
+    }
+
+    .hero-overlay {
+      position: fixed;
+      top: 13vh;
+      left: 7vw;
+      max-width: 440px;
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hero-overlay.hidden-hero {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+
+    .hero-overlay h1 {
+      font-size: clamp(28px, 3.6vw, 48px);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      color: rgba(255, 255, 255, 0.94);
+      margin-bottom: 14px;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+    }
+
+    .hero-overlay p {
+      font-size: clamp(12px, 1.05vw, 14px);
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.48);
+      letter-spacing: -0.005em;
+    }
+
+    .dock {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .dock-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      min-width: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.84);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .dock-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    .dock-btn:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 0 2px;
+    }
+
+    .page-indicator {
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.72);
+      padding: 0 10px;
+      min-width: 136px;
+      text-align: center;
+      letter-spacing: 0.01em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .toc-popover {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      width: min(320px, calc(100vw - 32px));
+      background: rgba(16, 16, 20, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 10px;
+      z-index: 25;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toc-popover.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toc-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .toc-item:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+
+    .toc-item.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .toc-num {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.42);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: #131317;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 26px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
+      transform: translateY(12px) scale(0.98);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .modal-header h2 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .modal-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .modal-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.64);
+      margin-bottom: 5px;
+    }
+
+    .field input, .field textarea {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .field input:focus, .field textarea:focus {
+      border-color: rgba(255, 255, 255, 0.42);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .field textarea {
+      resize: vertical;
+      min-height: 86px;
+    }
+
+    .submit-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: none;
+      background: #ffffff;
+      color: #09090b;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.18s ease, transform 0.15s ease;
+    }
+
+    .submit-btn:hover {
+      opacity: 0.92;
+    }
+
+    .submit-btn:active {
+      transform: scale(0.99);
+    }
+
+    .toast {
+      position: fixed;
+      top: 76px;
+      right: 32px;
+      z-index: 60;
+      background: rgba(22, 22, 27, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 640px) {
+      header.topbar {
+        padding: 16px 18px;
+      }
+      .hero-overlay {
+        top: 10vh;
+        left: 20px;
+        right: 20px;
+      }
+      .page-indicator {
+        min-width: 104px;
+        font-size: 11px;
+      }
+      .dock-label {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <header class="topbar">
+    <button class="brand" id="brandHomeBtn" title="Return to Cover">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="8.5" stroke-opacity="0.35"/>
+        <path d="M12 3.5c4.7 0 8.5 3.8 8.5 8.5 0 3.2-2.2 5.6-5 5.6-2.5 0-4.3-1.8-4.3-4.1 0-1.9 1.4-3.3 3.1-3.3"/>
+        <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>
+      </svg>
+      <span>ubrnatural</span>
+    </button>
+    <button class="cta-btn" id="openContactBtn">Get in Touch</button>
+  </header>
+
+  <div class="hero-overlay" id="heroOverlay">
+    <h1>Interactive Portfolio<br/>that you can explore</h1>
+    <p>Click or drag to turn pages, hover to preview the active section.</p>
+  </div>
+
+  <div class="toc-popover" id="tocPopover" role="menu" aria-label="Contents"></div>
+
+  <div class="dock" role="toolbar" aria-label="Book navigation">
+    <button class="dock-btn" id="prevBtn" title="Previous Page (Left Arrow)" aria-label="Previous Page">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <div class="page-indicator" id="pageIndicator">Cover</div>
+    <button class="dock-btn" id="nextBtn" title="Next Page (Right Arrow)" aria-label="Next Page">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="dock-divider"></div>
+    <button class="dock-btn" id="tocBtn" title="Contents">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/></svg>
+      <span class="dock-label">Contents</span>
+    </button>
+    <button class="dock-btn" id="soundBtn" title="Toggle Page Turn Sound" aria-label="Toggle Sound">
+      <svg id="soundIconOn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      <svg id="soundIconOff" style="display:none" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+    </button>
+  </div>
+
+  <div class="modal-backdrop" id="contactModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h2 id="modalTitle">Get in Touch</h2>
+        <button class="modal-close" id="closeContactBtn" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-sub">Interested in an interactive 3D web experience or digital flagship? Send a quick note.</p>
+      <form id="contactForm">
+        <div class="field">
+          <label for="cName">Name</label>
+          <input id="cName" type="text" placeholder="Alex Mercer" required />
+        </div>
+        <div class="field">
+          <label for="cEmail">Email</label>
+          <input id="cEmail" type="email" placeholder="alex@studio.design" required />
+        </div>
+        <div class="field">
+          <label for="cMsg">Project Brief</label>
+          <textarea id="cMsg" placeholder="Tell us about what you're building..." required></textarea>
+        </div>
+        <button class="submit-btn" type="submit">Send Inquiry</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Message sent — we'll get back to you shortly.</div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const TOTAL_LEAVES = 8;
+    const SPREAD_LABELS = [
+      "Cover",
+      "01 · Contents & Lightness",
+      "02 · See Beyond",
+      "03 · Art & Engineering",
+      "04 · Weightless Cloud",
+      "05 · Every Layer",
+      "06 · Before You Land",
+      "07 · Colophon",
+      "Back Cover"
+    ];
+
+    const state = {
+      currentSpread: 0,
+      soundEnabled: true,
+      isDragging: false,
+      dragLeafIndex: -1,
+      dragStartX: 0,
+      dragStartProgress: 0,
+      dragMoved: false,
+      pointerNormX: 0,
+      pointerNormY: 0,
+      time: 0
+    };
+
+    let audioCtx = null;
+    function playPageTurnSound(soft = false) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const dur = soft ? 0.24 : 0.36;
+        const sampleRate = audioCtx.sampleRate;
+        const bufferSize = Math.floor(sampleRate * dur);
+        const buffer = audioCtx.createBuffer(1, bufferSize, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const t = i / bufferSize;
+          const env = Math.sin(t * Math.PI) * Math.pow(1 - t, 0.65);
+          data[i] = (Math.random() * 2 - 1) * env * 0.28;
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(900, audioCtx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(2400, audioCtx.currentTime + dur * 0.45);
+        filter.frequency.exponentialRampToValueAtTime(650, audioCtx.currentTime + dur);
+        filter.Q.value = 1.1;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(soft ? 0.14 : 0.22, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start();
+      } catch (e) {}
+    }
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070606);
+
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, -1.8, 12.2);
+    camera.lookAt(0, -0.05, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xd8dce8, 0.46);
+    scene.add(ambientLight);
+
+    const spotLight = new THREE.SpotLight(0xfff8f0, 1.55, 40, Math.PI / 3.4, 0.72, 1.1);
+    spotLight.position.set(0.2, 2.2, 11.5);
+    spotLight.castShadow = true;
+    spotLight.shadow.mapSize.width = 2048;
+    spotLight.shadow.mapSize.height = 2048;
+    spotLight.shadow.bias = -0.0005;
+    spotLight.shadow.radius = 4;
+    scene.add(spotLight);
+
+    const rimLight = new THREE.DirectionalLight(0x88a8ff, 0.25);
+    rimLight.position.set(-6, 4, 5);
+    scene.add(rimLight);
+
+    function createWoodDeskTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1600;
+      c.height = 1024;
+      const ctx = c.getContext('2d');
+
+      const bg = ctx.createRadialGradient(800, 540, 80, 800, 540, 920);
+      bg.addColorStop(0, '#332922');
+      bg.addColorStop(0.45, '#1d1714');
+      bg.addColorStop(0.82, '#0e0c0b');
+      bg.addColorStop(1, '#050404');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      for (let y = 0; y < c.height; y += 2) {
+        const wave = Math.sin(y * 0.025) * 0.5 + Math.sin(y * 0.08) * 0.3;
+        const alpha = 0.03 + Math.abs(wave) * 0.055;
+        ctx.fillStyle = wave > 0
+          ? `rgba(210, 175, 145, ${alpha})`
+          : `rgba(0, 0, 0, ${alpha * 1.6})`;
+        ctx.fillRect(0, y, c.width, 1.5);
+      }
+
+      for (let i = 0; i < 240; i++) {
+        const y = Math.random() * c.height;
+        const h = 1 + Math.random() * 2.5;
+        const x = Math.random() * c.width * 0.3;
+        const w = c.width * (0.4 + Math.random() * 0.7);
+        ctx.fillStyle = Math.random() > 0.45
+          ? `rgba(180, 142, 112, ${0.018 + Math.random() * 0.035})`
+          : `rgba(0, 0, 0, ${0.05 + Math.random() * 0.08})`;
+        ctx.fillRect(x, y, w, h);
+      }
+
+      const sheen = ctx.createRadialGradient(800, 560, 40, 800, 560, 620);
+      sheen.addColorStop(0, 'rgba(255, 240, 222, 0.14)');
+      sheen.addColorStop(0.5, 'rgba(255, 240, 222, 0.04)');
+      sheen.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    const deskMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 17),
+      new THREE.MeshStandardMaterial({ map: createWoodDeskTexture(), roughness: 0.78, metalness: 0.08 })
+    );
+    deskMesh.position.set(0, 0, -0.06);
+    deskMesh.receiveShadow = true;
+    scene.add(deskMesh);
+
+    const propsGroup = new THREE.Group();
+    scene.add(propsGroup);
+
+    function createLatteCup() {
+      const group = new THREE.Group();
+      const shadowCanvas = document.createElement('canvas');
+      shadowCanvas.width = 256; shadowCanvas.height = 256;
+      const sctx = shadowCanvas.getContext('2d');
+      const sg = sctx.createRadialGradient(128, 128, 30, 128, 128, 122);
+      sg.addColorStop(0, 'rgba(0,0,0,0.72)');
+      sg.addColorStop(0.65, 'rgba(0,0,0,0.35)');
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      sctx.fillStyle = sg;
+      sctx.fillRect(0, 0, 256, 256);
+      const shadowMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 2.6),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false })
+      );
+      shadowMesh.position.set(-0.22, -0.22, -0.03);
+      group.add(shadowMesh);
+
+      const saucerMat = new THREE.MeshStandardMaterial({ color: 0xebe9e4, roughness: 0.25, metalness: 0.05 });
+      const saucer = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 0.84, 0.08, 48), saucerMat);
+      saucer.rotation.x = Math.PI / 2;
+      saucer.position.z = 0.02;
+      saucer.receiveShadow = true;
+      group.add(saucer);
+
+      const cupMat = new THREE.MeshStandardMaterial({ color: 0xf6f5f2, roughness: 0.2, metalness: 0.04 });
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.56, 0.62, 48), cupMat);
+      cup.rotation.x = Math.PI / 2;
+      cup.position.z = 0.34;
+      cup.castShadow = true;
+      group.add(cup);
+
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 16, 32, Math.PI * 1.25), cupMat);
+      handle.position.set(-0.74, -0.05, 0.36);
+      handle.rotation.z = Math.PI * 0.45;
+      group.add(handle);
+
+      const latteCanvas = document.createElement('canvas');
+      latteCanvas.width = 256; latteCanvas.height = 256;
+      const lctx = latteCanvas.getContext('2d');
+      const lg = lctx.createRadialGradient(128, 128, 12, 128, 128, 126);
+      lg.addColorStop(0, '#9c6638');
+      lg.addColorStop(0.65, '#7c4b24');
+      lg.addColorStop(0.92, '#5a3316');
+      lg.addColorStop(1, '#3b1f0c');
+      lctx.fillStyle = lg;
+      lctx.fillRect(0, 0, 256, 256);
+
+      lctx.save();
+      lctx.translate(128, 134);
+      lctx.fillStyle = '#f3e5d3';
+      for (let i = 0; i < 6; i++) {
+        const y = -52 + i * 16;
+        const w = 18 + (5 - i) * 7.5;
+        lctx.beginPath();
+        lctx.ellipse(-w * 0.42, y, w * 0.55, 8.5, -0.35, 0, Math.PI * 2);
+        lctx.ellipse(w * 0.42, y, w * 0.55, 8.5, 0.35, 0, Math.PI * 2);
+        lctx.fill();
+      }
+      lctx.beginPath();
+      lctx.arc(-11, -64, 13, 0, Math.PI * 2);
+      lctx.arc(11, -64, 13, 0, Math.PI * 2);
+      lctx.fill();
+      lctx.strokeStyle = '#8b572d';
+      lctx.lineWidth = 4;
+      lctx.beginPath();
+      lctx.moveTo(0, -76);
+      lctx.lineTo(0, 44);
+      lctx.stroke();
+      lctx.restore();
+
+      const coffee = new THREE.Mesh(
+        new THREE.CircleGeometry(0.65, 48),
+        new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(latteCanvas), roughness: 0.32 })
+      );
+      coffee.position.z = 0.655;
+      group.add(coffee);
+
+      group.position.set(4.55, 0.92, 0);
+      return group;
+    }
+    propsGroup.add(createLatteCup());
+
+    let watchCanvas, watchCtx, watchTex;
+    function createWatch() {
+      const group = new THREE.Group();
+      const strapMat = new THREE.MeshStandardMaterial({ color: 0x161619, roughness: 0.75 });
+      const strapTop = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.35, 0.04), strapMat);
+      strapTop.position.set(0, 0, 0.02);
+      group.add(strapTop);
+
+      const caseMat = new THREE.MeshStandardMaterial({ color: 0xcfd4dc, roughness: 0.25, metalness: 0.85 });
+      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.40, 0.14, 48), caseMat);
+      bezel.rotation.x = Math.PI / 2;
+      bezel.position.z = 0.08;
+      bezel.castShadow = true;
+      group.add(bezel);
+
+      watchCanvas = document.createElement('canvas');
+      watchCanvas.width = 256; watchCanvas.height = 256;
+      watchCtx = watchCanvas.getContext('2d');
+      watchTex = new THREE.CanvasTexture(watchCanvas);
+
+      const dial = new THREE.Mesh(
+        new THREE.CircleGeometry(0.36, 48),
+        new THREE.MeshStandardMaterial({ map: watchTex, roughness: 0.18, metalness: 0.12 })
+      );
+      dial.position.z = 0.155;
+      group.add(dial);
+
+      group.position.set(-4.15, 1.42, 0);
+      group.rotation.z = -0.22;
+      return group;
+    }
+
+    function updateWatchDial() {
+      if (!watchCtx) return;
+      const ctx = watchCtx;
+      ctx.clearRect(0, 0, 256, 256);
+      const grad = ctx.createRadialGradient(110, 110, 10, 128, 128, 128);
+      grad.addColorStop(0, '#f2f3f5');
+      grad.addColorStop(1, '#cfd3da');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(128, 128, 126, 0, Math.PI * 2); ctx.fill();
+
+      ctx.strokeStyle = '#1d1f24';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+        ctx.beginPath();
+        ctx.moveTo(128 + Math.cos(a) * 96, 128 + Math.sin(a) * 96);
+        ctx.lineTo(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112);
+        ctx.stroke();
+      }
+      const now = new Date();
+      const sec = now.getSeconds() + now.getMilliseconds() / 1000;
+      const min = now.getMinutes() + sec / 60;
+      const hr = (now.getHours() % 12) + min / 60;
+
+      const ha = (hr / 12) * Math.PI * 2 - Math.PI / 2;
+      ctx.strokeStyle = '#111216'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(128 + Math.cos(ha) * 58, 128 + Math.sin(ha) * 58); ctx.stroke();
+
+      const ma = (min / 60) * Math.PI * 2 - Math.PI / 2;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(128 + Math.cos(ma) * 86, 128 + Math.sin(ma) * 86); ctx.stroke();
+
+      const sa = (sec / 60) * Math.PI * 2 - Math.PI / 2;
+      ctx.strokeStyle = '#e0532c'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(128 + Math.cos(sa) * 94, 128 + Math.sin(sa) * 94); ctx.stroke();
+
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.arc(128, 128, 6, 0, Math.PI * 2); ctx.fill();
+      watchTex.needsUpdate = true;
+    }
+    propsGroup.add(createWatch());
+
+    function createStylus() {
+      const group = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.45, metalness: 0.35 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: 0xd0d4dc, roughness: 0.2, metalness: 0.9 });
+
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.35, 24), bodyMat);
+      barrel.castShadow = true;
+      group.add(barrel);
+
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 24), tipMat);
+      tip.position.y = 1.29;
+      group.add(tip);
+
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.05, 24), tipMat);
+      ring.position.y = -0.65;
+      group.add(ring);
+
+      group.position.set(-4.35, -0.82, 0.06);
+      group.rotation.z = -0.58;
+      return group;
+    }
+    propsGroup.add(createStylus());
+
+    function createBusinessCards() {
+      const group = new THREE.Group();
+      const cardData = [
+        { color: 0x15161a, rot: 0.14, x: 0.08, y: -0.04, z: 0.01 },
+        { color: 0xe6e7ea, rot: -0.08, x: -0.04, y: 0.04, z: 0.028 },
+        { color: 0xf7f7f9, rot: -0.26, x: 0.02, y: 0.09, z: 0.046 }
+      ];
+      cardData.forEach((c) => {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(1.18, 0.72, 0.014),
+          new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.6, metalness: 0.04 })
+        );
+        m.position.set(c.x, c.y, c.z);
+        m.rotation.z = c.rot;
+        m.castShadow = true;
+        group.add(m);
+      });
+      group.position.set(4.52, -1.28, 0);
+      return group;
+    }
+    propsGroup.add(createBusinessCards());
+
+    const TEX_W = 1024;
+    const TEX_H = 720;
+
+    function drawSwirlLogo(ctx, cx, cy, r, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = r * 0.19;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI * 0.75); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx + r * 0.12, cy + r * 0.06, r * 0.52, 0, Math.PI * 1.45); ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSpineShadow(ctx, side, intensity = 0.32) {
+      const w = 88;
+      if (side === 'right') {
+        const g = ctx.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, `rgba(0,0,0,${intensity})`);
+        g.addColorStop(0.28, `rgba(0,0,0,${intensity * 0.42})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, TEX_H);
+      } else {
+        const g = ctx.createLinearGradient(TEX_W - w, 0, TEX_W, 0);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.72, `rgba(0,0,0,${intensity * 0.42})`);
+        g.addColorStop(1, `rgba(0,0,0,${intensity})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(TEX_W - w, 0, w, TEX_H);
+      }
+    }
+
+    function drawProceduralGlassSculpture(ctx, t) {
+      ctx.save();
+      ctx.translate(610, 405);
+      ctx.rotate(Math.sin(t * 0.45) * 0.08);
+      // Warm amber caustic glass loop
+      for (let i = 0; i < 12; i++) {
+        const a = i * 0.28 + t * 0.25;
+        const g1 = ctx.createRadialGradient(-75 + Math.cos(a) * 35, Math.sin(a) * 40, 12, -60, 0, 220);
+        g1.addColorStop(0, 'rgba(255, 168, 72, 0.26)');
+        g1.addColorStop(0.45, 'rgba(235, 88, 22, 0.14)');
+        g1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g1;
+        ctx.beginPath();
+        ctx.ellipse(-65, 10, 185 - i * 8, 120 - i * 5, -0.45 + i * 0.06, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Cobalt blue interlocking glass loop
+      for (let i = 0; i < 12; i++) {
+        const a = -i * 0.28 - t * 0.22;
+        const g2 = ctx.createRadialGradient(85 + Math.cos(a) * 30, Math.sin(a) * 35, 10, 75, -10, 210);
+        g2.addColorStop(0, 'rgba(110, 182, 255, 0.28)');
+        g2.addColorStop(0.45, 'rgba(38, 86, 245, 0.16)');
+        g2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g2;
+        ctx.beginPath();
+        ctx.ellipse(85, -15, 175 - i * 7, 115 - i * 5, 0.42 - i * 0.05, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Crisp specular rim highlights
+      ctx.strokeStyle = 'rgba(255, 228, 195, 0.55)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(-65, 10, 152, 88, -0.42, 0.2, Math.PI * 1.45);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(175, 218, 255, 0.58)';
+      ctx.beginPath();
+      ctx.ellipse(85, -15, 148, 84, 0.4, -0.4, Math.PI * 1.25);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawProceduralMossyRock(ctx, t) {
+      const sky = ctx.createLinearGradient(0, 0, 0, TEX_H);
+      sky.addColorStop(0, '#2a77cc');
+      sky.addColorStop(0.55, '#68ace8');
+      sky.addColorStop(1, '#b6d8f5');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+      // Soft clouds
+      for (let i = 0; i < 5; i++) {
+        const cx = ((i * 250 + t * 10) % (TEX_W + 300)) - 150;
+        const cy = 140 + (i % 3) * 85;
+        const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 170);
+        cg.addColorStop(0, 'rgba(255,255,255,0.62)');
+        cg.addColorStop(0.6, 'rgba(255,255,255,0.2)');
+        cg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(cx, cy, 170, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Sculpted diagonal crag silhouette
+      ctx.save();
+      const rg = ctx.createLinearGradient(120, 680, 820, 140);
+      rg.addColorStop(0, '#2b2d26');
+      rg.addColorStop(0.45, '#595c4f');
+      rg.addColorStop(0.8, '#878b78');
+      rg.addColorStop(1, '#4c5243');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(-40, TEX_H);
+      ctx.lineTo(140, 440);
+      ctx.lineTo(410, 290);
+      ctx.lineTo(745, 130);
+      ctx.lineTo(895, 225);
+      ctx.lineTo(680, 560);
+      ctx.lineTo(760, TEX_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Vibrant sunlit green moss patches along ridge
+      const mg = ctx.createLinearGradient(180, 560, 740, 190);
+      mg.addColorStop(0, '#3e6118');
+      mg.addColorStop(0.5, '#6a9623');
+      mg.addColorStop(1, '#8ab832');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.moveTo(150, 560);
+      ctx.quadraticCurveTo(360, 360, 725, 175);
+      ctx.quadraticCurveTo(640, 340, 420, 490);
+      ctx.quadraticCurveTo(280, 595, 150, 560);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawProceduralCanyon(ctx, t) {
+      const sky = ctx.createLinearGradient(0, 0, 0, 400);
+      sky.addColorStop(0, '#7e9bb8');
+      sky.addColorStop(0.55, '#c7b8a8');
+      sky.addColorStop(1, '#ebd4ba');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+      // Distant canyon ridge
+      ctx.fillStyle = '#c49674';
+      ctx.beginPath();
+      ctx.moveTo(0, 380);
+      ctx.lineTo(240, 340);
+      ctx.lineTo(480, 365);
+      ctx.lineTo(760, 285);
+      ctx.lineTo(TEX_W, 250);
+      ctx.lineTo(TEX_W, TEX_H);
+      ctx.lineTo(0, TEX_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Foreground warm sandstone waves
+      const sg = ctx.createLinearGradient(0, 340, TEX_W, TEX_H);
+      sg.addColorStop(0, '#c87f52');
+      sg.addColorStop(0.5, '#9d5934');
+      sg.addColorStop(1, '#5c301b');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(0, 440);
+      ctx.quadraticCurveTo(280, 390, 510, 490);
+      ctx.quadraticCurveTo(780, 350, TEX_W, 380);
+      ctx.lineTo(TEX_W, TEX_H);
+      ctx.lineTo(0, TEX_H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const pageRenderers = [
+      // 0: Cover
+      (ctx) => {
+        const bg = ctx.createLinearGradient(0, 0, TEX_W, TEX_H);
+        bg.addColorStop(0, '#1b1c20');
+        bg.addColorStop(0.5, '#111215');
+        bg.addColorStop(1, '#09090b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.018)';
+        for (let y = 0; y < TEX_H; y += 4) ctx.fillRect(0, y, TEX_W, 1);
+
+        const crease = ctx.createLinearGradient(0, 0, 56, 0);
+        crease.addColorStop(0, 'rgba(255,255,255,0.08)');
+        crease.addColorStop(0.4, 'rgba(0,0,0,0.65)');
+        crease.addColorStop(0.65, 'rgba(255,255,255,0.05)');
+        crease.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = crease;
+        ctx.fillRect(0, 0, 56, TEX_H);
+
+        const cx = TEX_W * 0.52;
+        const cy = TEX_H * 0.5;
+        drawSwirlLogo(ctx, cx - 122, cy - 2, 22, '#f2f3f7');
+        ctx.fillStyle = '#f5f6fa';
+        ctx.font = '600 44px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ubrnatural', cx - 86, cy);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.font = '500 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('INTERACTIVE PORTFOLIO  ·  EDITION 01', cx, TEX_H - 52);
+      },
+
+      // 1: Spread 1 Left — Contents
+      (ctx) => {
+        ctx.fillStyle = '#eceef2';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.fillStyle = '#14151a';
+        ctx.font = '500 44px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('Contents', 78, 128);
+
+        ctx.fillStyle = 'rgba(20,21,26,0.42)';
+        ctx.font = '500 14px Inter, sans-serif';
+        ctx.fillText('SELECTED WORKS  2024 — 2026', 80, 188);
+
+        const rows = [
+          ['01', 'Recipe for Lightness', '3D & Art Direction'],
+          ['02', "See Beyond What's Unclear", 'Spatial Web & AI'],
+          ['03', 'Piece of Art & Engineering', 'Hardware Flagship'],
+          ['04', 'Weightless Cloud Storage', 'Product Identity'],
+          ['05', 'Every Layer Tells a Story', 'Editorial Motion'],
+          ['06', 'Everything Ready Before You Land', 'Travel Experience'],
+          ['07', 'About ubrnatural', 'Studio Colophon']
+        ];
+
+        let y = 266;
+        rows.forEach((row) => {
+          ctx.strokeStyle = 'rgba(20, 21, 26, 0.12)';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(78, y - 14); ctx.lineTo(TEX_W - 86, y - 14); ctx.stroke();
+
+          ctx.fillStyle = 'rgba(20, 21, 26, 0.42)';
+          ctx.font = '500 16px Inter, monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(row[0], 78, y);
+
+          ctx.fillStyle = '#14151a';
+          ctx.font = '500 19px Inter, sans-serif';
+          ctx.fillText(row[1], 148, y - 2);
+
+          ctx.fillStyle = 'rgba(20, 21, 26, 0.45)';
+          ctx.font = '400 14px Inter, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText(row[2], TEX_W - 86, y + 1);
+          y += 56;
+        });
+
+        drawSpineShadow(ctx, 'left', 0.24);
+      },
+
+      // 2: Spread 1 Right — Recipe for Lightness
+      (ctx, t) => {
+        ctx.fillStyle = '#07080c';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        drawProceduralGlassSculpture(ctx, t);
+
+        const fade = ctx.createLinearGradient(0, 0, 520, 0);
+        fade.addColorStop(0, 'rgba(7,8,12,0.88)');
+        fade.addColorStop(0.65, 'rgba(7,8,12,0.35)');
+        fade.addColorStop(1, 'rgba(7,8,12,0)');
+        ctx.fillStyle = fade;
+        ctx.fillRect(0, 0, 520, TEX_H);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 60px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('RECIPE FOR', 66, 78);
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.fillText('LIGHTNESS', 66, 144);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.52)';
+        ctx.font = '400 16px Inter, sans-serif';
+        ctx.fillText('01 / Sculptural WebGL & Refractive Optics', 68, TEX_H - 64);
+
+        drawSpineShadow(ctx, 'right', 0.36);
+      },
+
+      // 3: Spread 2 Left — See Beyond What's Unclear
+      (ctx, t) => {
+        const bg = ctx.createLinearGradient(0, 0, 0, TEX_H);
+        bg.addColorStop(0, '#070a14');
+        bg.addColorStop(0.55, '#0b1024');
+        bg.addColorStop(1, '#05070e');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.font = '500 13px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('OPTIX LABS', 64, 48);
+        ctx.textAlign = 'right';
+        ctx.fillText('RESEARCH   SYSTEMS   CONTACT', TEX_W - 76, 48);
+
+        for (let row = 0; row < 20; row++) {
+          for (let col = 0; col < 44; col++) {
+            const nx = col / 43;
+            const nz = row / 19;
+            const px = 40 + nx * (TEX_W - 80);
+            const wave = Math.sin(nx * 7 + t * 1.4 + nz * 3.2) * 26 + Math.cos(nx * 11 - t * 1.1) * 14;
+            const py = 365 + nz * 310 + wave * (0.4 + nz * 0.6);
+            const alpha = 0.16 + 0.72 * Math.pow(Math.sin(nx * Math.PI), 0.7) * (0.35 + 0.65 * (1 - nz * 0.4));
+            const r = 1.2 + nz * 1.6;
+            ctx.fillStyle = (row + col) % 5 === 0
+              ? `rgba(140, 195, 255, ${alpha})`
+              : `rgba(215, 228, 255, ${alpha * 0.85})`;
+            ctx.beginPath();
+            ctx.arc(px, py, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '500 64px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('See Beyond', 64, 152);
+        ctx.fillStyle = 'rgba(215, 226, 255, 0.92)';
+        ctx.fillText("What's Unclear", 64, 224);
+
+        ctx.fillStyle = 'rgba(180, 200, 255, 0.56)';
+        ctx.font = '400 16px Inter, sans-serif';
+        ctx.fillText('Real-time optical field reconstruction for spatial perception.', 66, 308);
+
+        drawSpineShadow(ctx, 'left', 0.34);
+      },
+
+      // 4: Spread 2 Right — Neural/Visual Recovery
+      (ctx, t) => {
+        ctx.fillStyle = '#06070b';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        const warm = ctx.createRadialGradient(340, 340, 20, 340, 340, 380);
+        warm.addColorStop(0, 'rgba(218, 128, 62, 0.52)');
+        warm.addColorStop(0.5, 'rgba(130, 68, 32, 0.22)');
+        warm.addColorStop(1, 'rgba(6, 7, 11, 0)');
+        ctx.fillStyle = warm;
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        const cool = ctx.createRadialGradient(690, 340, 10, 690, 340, 320);
+        cool.addColorStop(0, 'rgba(46, 158, 255, 0.55)');
+        cool.addColorStop(0.48, 'rgba(26, 86, 210, 0.22)');
+        cool.addColorStop(1, 'rgba(6, 7, 11, 0)');
+        ctx.fillStyle = cool;
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.save();
+        ctx.translate(490, 340);
+        for (let i = 0; i < 6; i++) {
+          const r = 85 + i * 38 + Math.sin(t * 1.3 + i) * 6;
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(92, 184, 255, 0.24)' : 'rgba(255, 178, 110, 0.18)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, t * 0.3 * (i % 2 ? 1 : -1), t * 0.3 * (i % 2 ? 1 : -1) + Math.PI * 1.4);
+          ctx.stroke();
+        }
+        const iris = ctx.createRadialGradient(0, 0, 4, 0, 0, 68);
+        iris.addColorStop(0, '#ffffff');
+        iris.addColorStop(0.3, '#68c3ff');
+        iris.addColorStop(0.7, 'rgba(30, 80, 180, 0.35)');
+        iris.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = iris;
+        ctx.beginPath(); ctx.arc(0, 0, 68, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '500 30px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('Neural/Visual', TEX_W - 68, TEX_H - 122);
+        ctx.fillText('Recovery', TEX_W - 68, TEX_H - 86);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.46)';
+        ctx.font = '400 14px Inter, sans-serif';
+        ctx.fillText('ADAPTIVE CORTICAL MAPPING  ·  02', TEX_W - 68, TEX_H - 54);
+
+        drawSpineShadow(ctx, 'right', 0.38);
+      },
+
+      // 5: Spread 3 Left — A Piece of Art / Engineering
+      (ctx, t) => {
+        ctx.fillStyle = '#0c0d11';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < TEX_W; x += 48) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, TEX_H); ctx.stroke();
+        }
+        for (let y = 0; y < TEX_H; y += 48) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(TEX_W, y); ctx.stroke();
+        }
+
+        ctx.fillStyle = '#f2f3f7';
+        ctx.font = '600 34px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('A PIECE OF ART.', 64, 72);
+        ctx.fillStyle = 'rgba(242,243,247,0.68)';
+        ctx.fillText('A PIECE OF ENGINEERING.', 64, 114);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.38)';
+        ctx.font = '500 11.5px Inter, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('CNC GRADE-5 TITANIUM · TOLERANCE ±0.002MM', TEX_W - 76, 80);
+
+        const wirePhase = (Math.sin(t * 0.85) + 1) * 0.5;
+        ctx.save();
+        ctx.translate(360, 410);
+        const rot = t * 0.55;
+        const pts = [
+          [-190, -55, -75], [190, -55, -75], [220, 20, -65], [-210, 20, -65],
+          [-190, -55, 75], [190, -55, 75], [220, 20, 65], [-210, 20, 65],
+          [-120, -108, -50], [95, -108, -50], [95, -108, 50], [-120, -108, 50]
+        ].map(([x, y, z]) => {
+          const rx = x * Math.cos(rot) - z * Math.sin(rot);
+          const rz = x * Math.sin(rot) + z * Math.cos(rot);
+          const tiltY = y * Math.cos(0.28) - rz * Math.sin(0.28);
+          const persp = 680 / (680 + rz);
+          return [rx * persp, tiltY * persp];
+        });
+
+        const glow = ctx.createRadialGradient(0, 60, 10, 0, 60, 210);
+        glow.addColorStop(0, `rgba(255, 168, 76, ${0.26 * (1 - wirePhase * 0.5)})`);
+        glow.addColorStop(0.5, `rgba(90, 165, 255, ${0.18 * wirePhase})`);
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(-260, -160, 520, 320);
+
+        if (wirePhase < 0.85) {
+          ctx.fillStyle = `rgba(185, 155, 125, ${0.22 * (1 - wirePhase)})`;
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          ctx.lineTo(pts[1][0], pts[1][1]);
+          ctx.lineTo(pts[2][0], pts[2][1]);
+          ctx.lineTo(pts[3][0], pts[3][1]);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const edges = [
+          [0,1],[1,2],[2,3],[3,0],
+          [4,5],[5,6],[6,7],[7,4],
+          [0,4],[1,5],[2,6],[3,7],
+          [8,9],[9,10],[10,11],[11,8],
+          [0,8],[1,9],[5,10],[4,11]
+        ];
+        ctx.strokeStyle = wirePhase > 0.5
+          ? `rgba(150, 212, 255, ${0.55 + wirePhase * 0.4})`
+          : `rgba(245, 200, 152, ${0.55 + (1 - wirePhase) * 0.35})`;
+        ctx.lineWidth = 1.6;
+        edges.forEach(([a, b]) => {
+          ctx.beginPath();
+          ctx.moveTo(pts[a][0], pts[a][1]);
+          ctx.lineTo(pts[b][0], pts[b][1]);
+          ctx.stroke();
+        });
+
+        pts.forEach(([px, py], i) => {
+          if (i < 8) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
+          }
+        });
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.82)';
+        ctx.font = '500 20px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        const caption = wirePhase > 0.5 ? 'Crafted with signature precision' : 'Micro-forged alloy frame';
+        ctx.fillText(caption, 595, 390);
+        ctx.fillStyle = 'rgba(255,255,255,0.38)';
+        ctx.font = '400 13px Inter, sans-serif';
+        ctx.fillText(wirePhase > 0.5 ? 'WIREFRAME DIAGNOSTIC VIEW' : 'SOLID ALLOY RENDER VIEW', 595, 422);
+
+        drawSpineShadow(ctx, 'left', 0.36);
+      },
+
+      // 6: Spread 3 Right — Glowing Macro Keypad
+      (ctx, t) => {
+        ctx.fillStyle = '#06070b';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        const kbGlow = ctx.createRadialGradient(TEX_W * 0.52, 430, 40, TEX_W * 0.52, 430, 340);
+        kbGlow.addColorStop(0, 'rgba(38, 122, 255, 0.58)');
+        kbGlow.addColorStop(0.55, 'rgba(24, 72, 210, 0.22)');
+        kbGlow.addColorStop(1, 'rgba(6, 7, 11, 0)');
+        ctx.fillStyle = kbGlow;
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        const phase = Math.floor((t * 0.35) % 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 44px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        if (phase === 0) {
+          ctx.fillText('All buttons you love', TEX_W * 0.52, 74);
+          ctx.fillStyle = 'rgba(255,255,255,0.78)';
+          ctx.fillText('are now alive', TEX_W * 0.52, 126);
+        } else {
+          ctx.fillText('Customize everything', TEX_W * 0.52, 74);
+          ctx.fillStyle = 'rgba(255,255,255,0.78)';
+          ctx.fillText('to suit your needs', TEX_W * 0.52, 126);
+        }
+
+        const deckW = 430, deckH = 340;
+        const dx = TEX_W * 0.52 - deckW / 2;
+        const dy = 248;
+
+        ctx.save();
+        ctx.fillStyle = '#10131c';
+        ctx.strokeStyle = 'rgba(110, 175, 255, 0.45)';
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, dx, dy, deckW, deckH, 32);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#080a10';
+        roundRect(ctx, dx + 18, dy + 18, deckW - 36, deckH - 36, 20);
+        ctx.fill();
+
+        const keyColors = [
+          '#38bdf8', '#f97316', '#a855f7', '#22c55e',
+          '#60a5fa', '#eab308', '#ec4899', '#34d399',
+          '#818cf8', '#fb7185', '#2dd4bf', '#f59e0b'
+        ];
+        const keySymbols = ['▶', '◉', '⌘', '⚡', '✦', '♫', '◈', '⊞', '◐', '❖', '↗', '★'];
+
+        const cols = 4, rows = 3;
+        const gap = 16;
+        const pad = 34;
+        const kw = (deckW - pad * 2 - gap * (cols - 1)) / cols;
+        const kh = (deckH - pad * 2 - gap * (rows - 1)) / rows;
+        const activeIdx = Math.floor(t * 2.2) % 12;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const idx = r * cols + c;
+            const kx = dx + pad + c * (kw + gap);
+            const ky = dy + pad + r * (kh + gap);
+            const isActive = idx === activeIdx || idx === (activeIdx + 5) % 12;
+            const colHex = keyColors[idx];
+
+            ctx.fillStyle = isActive ? '#17223a' : '#11141e';
+            ctx.strokeStyle = isActive ? colHex : 'rgba(255,255,255,0.12)';
+            ctx.lineWidth = isActive ? 2.2 : 1.2;
+            roundRect(ctx, kx, ky, kw, kh, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isActive ? colHex : 'rgba(255,255,255,0.58)';
+            ctx.font = '600 24px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(keySymbols[idx], kx + kw / 2, ky + kh / 2 + 1);
+          }
+        }
+        ctx.restore();
+
+        drawSpineShadow(ctx, 'right', 0.36);
+      },
+
+      // 7: Spread 4 Left — Weightless Cloud Storage
+      (ctx, t) => {
+        const sky = ctx.createLinearGradient(0, 0, TEX_W, 330);
+        sky.addColorStop(0, '#3a66c9');
+        sky.addColorStop(0.5, '#6895e8');
+        sky.addColorStop(1, '#2d52a8');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, TEX_W, 345);
+
+        for (let i = 0; i < 6; i++) {
+          const cx = ((i * 210 + t * 18) % (TEX_W + 260)) - 130;
+          const cy = 220 + Math.sin(i * 1.7) * 55;
+          const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 160);
+          cg.addColorStop(0, 'rgba(255,255,255,0.55)');
+          cg.addColorStop(0.6, 'rgba(255,255,255,0.18)');
+          cg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath(); ctx.arc(cx, cy, 160, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.fillStyle = '#f2f4f8';
+        ctx.fillRect(0, 345, TEX_W, TEX_H - 345);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 62px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('Weightless', 64, 72);
+        ctx.fillText('cloud storage', 64, 140);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        roundRect(ctx, 64, 240, 224, 38, 19);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '500 14px Inter, sans-serif';
+        ctx.fillText('●  99.999% Sync Uptime', 84, 252);
+
+        ctx.fillStyle = '#181b24';
+        ctx.font = '400 30px Inter, -apple-system, sans-serif';
+        ctx.fillText('At our core, we believe cloud', 64, 412);
+        ctx.fillText('storage should feel effortless,', 64, 452);
+        ctx.fillStyle = 'rgba(24, 27, 36, 0.45)';
+        ctx.fillText('instant, and completely weightless.', 64, 492);
+
+        drawSpineShadow(ctx, 'left', 0.25);
+      },
+
+      // 8: Spread 4 Right — Telemetry
+      (ctx, t) => {
+        ctx.fillStyle = '#090b10';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 32px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('New Generation', TEX_W * 0.52, 62);
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        ctx.fillText('of Telemetry', TEX_W * 0.52, 100);
+
+        const cx = TEX_W * 0.52, cy = 286;
+        const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, 150);
+        glow.addColorStop(0, 'rgba(72, 148, 255, 0.62)');
+        glow.addColorStop(0.55, 'rgba(32, 72, 185, 0.24)');
+        glow.addColorStop(1, 'rgba(9, 11, 16, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(cx, cy, 150, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = 'rgba(130, 192, 255, 0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(cx, cy, 92, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(130, 192, 255, 0.22)';
+        ctx.beginPath(); ctx.ellipse(cx, cy, 92, 34, t * 0.4, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(cx, cy, 92, 34, -t * 0.35 + 1.1, 0, Math.PI * 2); ctx.stroke();
+
+        const ox = cx + Math.cos(t * 1.6) * 92;
+        const oy = cy + Math.sin(t * 1.6) * 34;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(ox, oy, 4.5, 0, Math.PI * 2); ctx.fill();
+
+        const cardY = 448, cardW = 390, cardH = 198;
+        const g1 = ctx.createLinearGradient(88, cardY, 88 + cardW, cardY + cardH);
+        g1.addColorStop(0, '#7f1d1d');
+        g1.addColorStop(1, '#1a0c12');
+        ctx.fillStyle = g1;
+        roundRect(ctx, 88, cardY, cardW, cardH, 16);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 18px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Thermal Flux Map', 112, cardY + 26);
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const x = 112 + i * 14;
+          const y = cardY + 128 + Math.sin(i * 0.55 + t * 2.2) * 24;
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        const g2 = ctx.createLinearGradient(510, cardY, 510 + cardW, cardY + cardH);
+        g2.addColorStop(0, '#1d4ed8');
+        g2.addColorStop(1, '#0b142c');
+        ctx.fillStyle = g2;
+        roundRect(ctx, 510, cardY, cardW, cardH, 16);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('Orbital Altitude Feed', 534, cardY + 26);
+        ctx.strokeStyle = '#60a5fa';
+        ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const x = 534 + i * 14;
+          const y = cardY + 132 + Math.cos(i * 0.45 - t * 1.9) * 26;
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        drawSpineShadow(ctx, 'right', 0.36);
+      },
+
+      // 9: Spread 5 Left — Every Layer Tells a Story
+      (ctx, t) => {
+        drawProceduralMossyRock(ctx, t);
+
+        const g = ctx.createLinearGradient(0, 0, 0, 320);
+        g.addColorStop(0, 'rgba(12, 34, 68, 0.42)');
+        g.addColorStop(1, 'rgba(12, 34, 68, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, TEX_W, 320);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 66px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = 18;
+        ctx.fillText('Every layer', 64, 72);
+        ctx.fillText('tells a story', 64, 144);
+        ctx.shadowBlur = 0;
+
+        drawSpineShadow(ctx, 'left', 0.28);
+      },
+
+      // 10: Spread 5 Right — Enter New Places
+      (ctx, t) => {
+        drawProceduralCanyon(ctx, t);
+
+        const scrim = ctx.createLinearGradient(0, TEX_H * 0.42, 0, TEX_H);
+        scrim.addColorStop(0, 'rgba(20, 14, 10, 0)');
+        scrim.addColorStop(1, 'rgba(20, 14, 10, 0.72)');
+        ctx.fillStyle = scrim;
+        ctx.fillRect(0, TEX_H * 0.42, TEX_W, TEX_H * 0.58);
+
+        const cardY = 200 + Math.sin(t * 1.4) * 9;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 2;
+        roundRect(ctx, TEX_W * 0.5 - 115, cardY, 230, 260, 22);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.font = '600 15px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('NOMAD PASS', TEX_W * 0.5, cardY + 38);
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        ctx.font = '400 13px Inter, monospace';
+        ctx.fillText('36.1069° N · 112.1129° W', TEX_W * 0.5, cardY + 216);
+        ctx.restore();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 50px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('Enter New Places', 66, TEX_H - 116);
+        ctx.fillText('Without Starting Over', 66, TEX_H - 58);
+
+        drawSpineShadow(ctx, 'right', 0.32);
+      },
+
+      // 11: Spread 6 Left — Seamless Across Every Horizon
+      (ctx, t) => {
+        drawProceduralMossyRock(ctx, t * 0.6);
+        ctx.fillStyle = 'rgba(10, 26, 48, 0.32)';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 56px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('Seamless across', 64, 76);
+        ctx.fillText('every horizon', 64, 140);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.82)';
+        ctx.font = '400 18px Inter, sans-serif';
+        ctx.fillText('06 / Global Mobility & Instant Provisioning', 66, TEX_H - 68);
+
+        drawSpineShadow(ctx, 'left', 0.28);
+      },
+
+      // 12: Spread 6 Right — Everything Ready Before You Land
+      (ctx, t) => {
+        ctx.fillStyle = '#f6f7f9';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.fillStyle = '#111217';
+        ctx.font = '600 54px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('Everything Ready', 76, 86);
+
+        ctx.save();
+        ctx.translate(TEX_W * 0.52, TEX_H * 0.51 + Math.sin(t * 1.4) * 7);
+        ctx.rotate(-0.24 + Math.sin(t * 0.7) * 0.03);
+
+        ctx.fillStyle = 'rgba(15, 20, 35, 0.22)';
+        roundRect(ctx, -182, -104, 376, 224, 22);
+        ctx.fill();
+
+        const cg = ctx.createLinearGradient(-185, -110, 185, 110);
+        cg.addColorStop(0, '#232734');
+        cg.addColorStop(0.5, '#11131a');
+        cg.addColorStop(1, '#1e283c');
+        ctx.fillStyle = cg;
+        roundRect(ctx, -185, -112, 370, 224, 22);
+        ctx.fill();
+
+        const sheenX = ((t * 90) % 520) - 260;
+        const sg = ctx.createLinearGradient(sheenX - 60, -112, sheenX + 60, 112);
+        sg.addColorStop(0, 'rgba(255,255,255,0)');
+        sg.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+        sg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sg;
+        roundRect(ctx, -185, -112, 370, 224, 22);
+        ctx.fill();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '600 13px Inter, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('ACTIVE · TOKYO HND', -154, -82);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 28px Inter, sans-serif';
+        ctx.fillText('5G UNLIMITED', -154, 18);
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.font = '400 13px Inter, monospace';
+        ctx.fillText('INSTANT ARRIVAL · ZERO ROAMING', -154, 62);
+        ctx.restore();
+
+        ctx.fillStyle = '#111217';
+        ctx.font = '600 52px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('Before You Land', TEX_W - 76, TEX_H - 86);
+
+        drawSpineShadow(ctx, 'right', 0.24);
+      },
+
+      // 13: Spread 7 Left — Orbital Earth
+      (ctx) => {
+        ctx.fillStyle = '#07080c';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        const cx = TEX_W * 0.58, cy = TEX_H * 0.56;
+        const atmo = ctx.createRadialGradient(cx, cy + 80, 120, cx, cy + 80, 360);
+        atmo.addColorStop(0, '#0a1c3d');
+        atmo.addColorStop(0.55, '#2563eb');
+        atmo.addColorStop(0.64, '#93c5fd');
+        atmo.addColorStop(0.75, 'rgba(37, 99, 235, 0.16)');
+        atmo.addColorStop(1, 'rgba(7, 8, 12, 0)');
+        ctx.fillStyle = atmo;
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        ctx.fillStyle = '#070b14';
+        ctx.beginPath(); ctx.arc(cx, cy + 80, 210, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '500 44px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('Rooted in craft.', 68, 118);
+        ctx.fillStyle = 'rgba(255,255,255,0.68)';
+        ctx.fillText('Digital precision', 68, 174);
+        ctx.fillText('meets analog warmth.', 68, 230);
+
+        drawSpineShadow(ctx, 'left', 0.36);
+      },
+
+      // 14: Spread 7 Right — Colophon
+      (ctx) => {
+        ctx.fillStyle = '#f5f6f8';
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        const cx = TEX_W * 0.52;
+        const cy = TEX_H * 0.48;
+        drawSwirlLogo(ctx, cx - 108, cy - 2, 20, '#121318');
+        ctx.fillStyle = '#121318';
+        ctx.font = '600 40px Inter, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ubrnatural', cx - 76, cy);
+
+        ctx.fillStyle = 'rgba(18, 19, 24, 0.46)';
+        ctx.font = '500 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('DIGITAL FLAGSHIP STUDIO  ·  INTERACTIVE ARCHIVE', cx, cy + 68);
+        ctx.fillStyle = 'rgba(18, 19, 24, 0.34)';
+        ctx.font = '400 13px Inter, sans-serif';
+        ctx.fillText('Turn page to close the portfolio', cx, TEX_H - 64);
+
+        drawSpineShadow(ctx, 'right', 0.24);
+      },
+
+      // 15: Back Cover
+      (ctx) => {
+        const bg = ctx.createLinearGradient(0, 0, TEX_W, TEX_H);
+        bg.addColorStop(0, '#18191d');
+        bg.addColorStop(1, '#0a0a0d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+        const crease = ctx.createLinearGradient(TEX_W - 56, 0, TEX_W, 0);
+        crease.addColorStop(0, 'rgba(0,0,0,0)');
+        crease.addColorStop(0.55, 'rgba(0,0,0,0.65)');
+        crease.addColorStop(1, 'rgba(255,255,255,0.08)');
+        ctx.fillStyle = crease;
+        ctx.fillRect(TEX_W - 56, 0, 56, TEX_H);
+
+        drawSwirlLogo(ctx, TEX_W * 0.48, TEX_H * 0.5, 24, 'rgba(255,255,255,0.28)');
+
+        ctx.fillStyle = 'rgba(255,255,255,0.24)';
+        ctx.font = '500 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CLICK TO REOPEN', TEX_W * 0.48, TEX_H - 58);
+      }
+    ];
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    const PAGE_W = 3.25;
+    const PAGE_H = 2.34;
+    const SEG_X = 48;
+    const SEG_Y = 2;
+    const PAGE_GAP = 0.0045;
+
+    const bookGroup = new THREE.Group();
+    scene.add(bookGroup);
+
+    const spineMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.042, PAGE_H * 1.028, 20),
+      new THREE.MeshStandardMaterial({ color: 0x101115, roughness: 0.72, metalness: 0.08 })
+    );
+    spineMesh.position.set(0, 0, -0.022);
+    spineMesh.castShadow = true;
+    spineMesh.receiveShadow = true;
+    bookGroup.add(spineMesh);
+
+    const bookShadowCanvas = document.createElement('canvas');
+    bookShadowCanvas.width = 512; bookShadowCanvas.height = 512;
+    const bsCtx = bookShadowCanvas.getContext('2d');
+    const bsGrad = bsCtx.createRadialGradient(256, 256, 60, 256, 256, 240);
+    bsGrad.addColorStop(0, 'rgba(0,0,0,0.82)');
+    bsGrad.addColorStop(0.7, 'rgba(0,0,0,0.45)');
+    bsGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    bsCtx.fillStyle = bsGrad;
+    bsCtx.fillRect(0, 0, 512, 512);
+    const bookShadowMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(PAGE_W * 2.4, PAGE_H * 1.45),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(bookShadowCanvas),
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    bookShadowMesh.position.set(0, -0.08, -0.04);
+    bookGroup.add(bookShadowMesh);
+
+    const leaves = [];
+
+    function createPageCanvasTexture(rendererIndex) {
+      const canvas = document.createElement('canvas');
+      canvas.width = TEX_W;
+      canvas.height = TEX_H;
+      const ctx = canvas.getContext('2d');
+      pageRenderers[rendererIndex](ctx, 0);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      tex.minFilter = THREE.LinearFilter;
+      return { canvas, ctx, tex, rendererIndex };
+    }
+
+    for (let i = 0; i < TOTAL_LEAVES; i++) {
+      const isCover = (i === 0 || i === TOTAL_LEAVES - 1);
+      const w = isCover ? PAGE_W * 1.012 : PAGE_W;
+      const h = isCover ? PAGE_H * 1.016 : PAGE_H;
+
+      const frontGeo = new THREE.PlaneGeometry(w, h, SEG_X, SEG_Y);
+      frontGeo.translate(w / 2, 0, 0);
+
+      const backGeo = new THREE.PlaneGeometry(w, h, SEG_X, SEG_Y);
+      backGeo.translate(w / 2, 0, 0);
+      const uvAttr = backGeo.attributes.uv;
+      for (let k = 0; k < uvAttr.count; k++) {
+        uvAttr.setX(k, 1 - uvAttr.getX(k));
+      }
+
+      const frontTexObj = createPageCanvasTexture(i * 2);
+      const backTexObj = createPageCanvasTexture(i * 2 + 1);
+
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: frontTexObj.tex,
+        roughness: isCover ? 0.62 : 0.42,
+        metalness: isCover ? 0.08 : 0.02,
+        side: THREE.FrontSide
+      });
+
+      const backMat = new THREE.MeshStandardMaterial({
+        map: backTexObj.tex,
+        roughness: isCover ? 0.62 : 0.42,
+        metalness: isCover ? 0.08 : 0.02,
+        side: THREE.BackSide
+      });
+
+      const frontMesh = new THREE.Mesh(frontGeo, frontMat);
+      const backMesh = new THREE.Mesh(backGeo, backMat);
+      frontMesh.castShadow = true;
+      frontMesh.receiveShadow = true;
+      backMesh.castShadow = true;
+      backMesh.receiveShadow = true;
+
+      const leafGroup = new THREE.Group();
+      leafGroup.add(frontMesh);
+      leafGroup.add(backMesh);
+      bookGroup.add(leafGroup);
+
+      const basePos = new Float32Array(frontGeo.attributes.position.array);
+
+      leaves.push({
+        index: i,
+        isCover,
+        w,
+        h,
+        group: leafGroup,
+        frontMesh,
+        backMesh,
+        frontGeo,
+        backGeo,
+        basePos,
+        frontTexObj,
+        backTexObj,
+        progress: 0,
+        targetProgress: 0
+      });
+    }
+
+    const spineCurveX = new Float32Array(SEG_X + 1);
+    const spineCurveZ = new Float32Array(SEG_X + 1);
+
+    function deformLeaf(leaf) {
+      const p = leaf.progress;
+      const arch = Math.sin(p * Math.PI);
+      const isCover = leaf.isCover;
+      const w = leaf.w;
+      const ds = w / SEG_X;
+
+      const rightZ = (TOTAL_LEAVES - 1 - leaf.index) * PAGE_GAP;
+      const leftZ = leaf.index * PAGE_GAP;
+      const stackZ = rightZ * (1 - p) + leftZ * p;
+
+      const isOpenBook = (state.currentSpread > 0 && state.currentSpread < TOTAL_LEAVES);
+      const spineZ = 0.002 + stackZ * 0.15;
+
+      let cx = 0;
+      let cz = spineZ;
+      spineCurveX[0] = cx;
+      spineCurveZ[0] = cz;
+
+      const baseTheta = p * Math.PI;
+      const turnBendStrength = isCover ? 0.08 : 0.58;
+      const gutterStrength = (!isCover && isOpenBook) ? 0.36 * (1 - arch) : 0;
+
+      for (let col = 1; col <= SEG_X; col++) {
+        const u = (col - 0.5) / SEG_X;
+        const rightGutter = gutterStrength * Math.exp(-u * 6.5) * (1 - p);
+        const leftGutter = -gutterStrength * Math.exp(-u * 6.5) * p;
+        const flipCurl = arch * turnBendStrength * Math.sin(u * Math.PI * 0.92) * (0.5 - p) * 1.65;
+        const midBelly = arch * (isCover ? 0.03 : 0.18) * Math.cos(u * Math.PI);
+
+        const localAngle = baseTheta + rightGutter + leftGutter + flipCurl + midBelly;
+        cx += Math.cos(localAngle) * ds;
+        cz += Math.sin(localAngle) * ds;
+
+        const stackBlend = Math.min(1, u * 5.0);
+        spineCurveX[col] = cx;
+        spineCurveZ[col] = cz + stackZ * 0.85 * stackBlend;
+      }
+
+      const fPos = leaf.frontGeo.attributes.position;
+      const bPos = leaf.backGeo.attributes.position;
+      const base = leaf.basePos;
+      const cols = SEG_X + 1;
+
+      for (let v = 0; v < fPos.count; v++) {
+        const col = v % cols;
+        const by = base[v * 3 + 1];
+        const x = spineCurveX[col];
+        const z = spineCurveZ[col];
+
+        const cPrev = Math.max(0, col - 1);
+        const cNext = Math.min(SEG_X, col + 1);
+        const tx = spineCurveX[cNext] - spineCurveX[cPrev];
+        const tz = spineCurveZ[cNext] - spineCurveZ[cPrev];
+        const len = Math.hypot(tx, tz) || 1;
+        const nx = -tz / len;
+        const nz = tx / len;
+
+        fPos.setXYZ(v, x + nx * 0.0012, by, z + nz * 0.0012);
+        bPos.setXYZ(v, x - nx * 0.0012, by, z - nz * 0.0012);
+      }
+
+      fPos.needsUpdate = true;
+      bPos.needsUpdate = true;
+      leaf.frontGeo.computeVertexNormals();
+      leaf.backGeo.computeVertexNormals();
+    }
+
+    const heroOverlay = document.getElementById('heroOverlay');
+    const pageIndicator = document.getElementById('pageIndicator');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const tocBtn = document.getElementById('tocBtn');
+    const tocPopover = document.getElementById('tocPopover');
+    const soundBtn = document.getElementById('soundBtn');
+    const soundIconOn = document.getElementById('soundIconOn');
+    const soundIconOff = document.getElementById('soundIconOff');
+    const brandHomeBtn = document.getElementById('brandHomeBtn');
+    const openContactBtn = document.getElementById('openContactBtn');
+    const closeContactBtn = document.getElementById('closeContactBtn');
+    const contactModal = document.getElementById('contactModal');
+    const contactForm = document.getElementById('contactForm');
+    const toast = document.getElementById('toast');
+
+    function buildTocPopover() {
+      tocPopover.innerHTML = '';
+      SPREAD_LABELS.forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'toc-item' + (idx === state.currentSpread ? ' active' : '');
+        btn.innerHTML = `<span>${label}</span><span class="toc-num">${idx === 0 ? 'START' : idx === TOTAL_LEAVES ? 'END' : 'P.' + idx}</span>`;
+        btn.addEventListener('click', () => {
+          goToSpread(idx);
+          tocPopover.classList.remove('open');
+        });
+        tocPopover.appendChild(btn);
+      });
+    }
+
+    function updateUI() {
+      pageIndicator.textContent = SPREAD_LABELS[state.currentSpread];
+      prevBtn.disabled = state.currentSpread <= 0;
+      nextBtn.disabled = state.currentSpread >= TOTAL_LEAVES;
+
+      if (state.currentSpread === 0) {
+        heroOverlay.classList.remove('hidden-hero');
+      } else {
+        heroOverlay.classList.add('hidden-hero');
+      }
+
+      const items = tocPopover.querySelectorAll('.toc-item');
+      items.forEach((el, idx) => {
+        el.classList.toggle('active', idx === state.currentSpread);
+      });
+    }
+
+    function goToSpread(target, silent = false) {
+      const clamped = Math.max(0, Math.min(TOTAL_LEAVES, target));
+      if (clamped !== state.currentSpread && !silent) {
+        playPageTurnSound(Math.abs(clamped - state.currentSpread) === 1);
+      }
+      state.currentSpread = clamped;
+      for (let i = 0; i < TOTAL_LEAVES; i++) {
+        leaves[i].targetProgress = i < clamped ? 1 : 0;
+      }
+      updateUI();
+    }
+
+    prevBtn.addEventListener('click', () => goToSpread(state.currentSpread - 1));
+    nextBtn.addEventListener('click', () => goToSpread(state.currentSpread + 1));
+    brandHomeBtn.addEventListener('click', () => goToSpread(0));
+
+    tocBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      tocPopover.classList.toggle('open');
+    });
+
+    soundBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      soundIconOn.style.display = state.soundEnabled ? '' : 'none';
+      soundIconOff.style.display = state.soundEnabled ? 'none' : '';
+    });
+
+    openContactBtn.addEventListener('click', () => {
+      contactModal.classList.add('open');
+      contactModal.setAttribute('aria-hidden', 'false');
+    });
+    closeContactBtn.addEventListener('click', () => {
+      contactModal.classList.remove('open');
+      contactModal.setAttribute('aria-hidden', 'true');
+    });
+    contactModal.addEventListener('click', (e) => {
+      if (e.target === contactModal) {
+        contactModal.classList.remove('open');
+        contactModal.setAttribute('aria-hidden', 'true');
+      }
+    });
+    contactForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      contactModal.classList.remove('open');
+      contactModal.setAttribute('aria-hidden', 'true');
+      contactForm.reset();
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3200);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (contactModal.classList.contains('open')) {
+        if (e.key === 'Escape') contactModal.classList.remove('open');
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        goToSpread(state.currentSpread + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goToSpread(state.currentSpread - 1);
+      } else if (e.key === 'Home' || e.key === 'Escape') {
+        goToSpread(0);
+      }
+    });
+
+    function onPointerDown(e) {
+      if (e.target.closest('.dock, .topbar, .toc-popover, .modal-backdrop')) return;
+      tocPopover.classList.remove('open');
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const nx = (clientX / window.innerWidth) * 2 - 1;
+
+      state.isDragging = true;
+      state.dragStartX = clientX;
+      state.dragMoved = false;
+      container.classList.add('dragging');
+
+      if (state.currentSpread === 0) {
+        state.dragLeafIndex = 0;
+        state.dragStartProgress = 0;
+      } else if (state.currentSpread === TOTAL_LEAVES) {
+        state.dragLeafIndex = TOTAL_LEAVES - 1;
+        state.dragStartProgress = 1;
+      } else if (nx >= 0) {
+        state.dragLeafIndex = state.currentSpread;
+        state.dragStartProgress = 0;
+      } else {
+        state.dragLeafIndex = state.currentSpread - 1;
+        state.dragStartProgress = 1;
+      }
+    }
+
+    function onPointerMove(e) {
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      state.pointerNormX = (clientX / window.innerWidth) * 2 - 1;
+      state.pointerNormY = -(clientY / window.innerHeight) * 2 + 1;
+
+      if (!state.isDragging || state.dragLeafIndex < 0) return;
+      const dx = clientX - state.dragStartX;
+      if (Math.abs(dx) > 8) state.dragMoved = true;
+
+      const dragWidth = Math.min(window.innerWidth * 0.45, 420);
+      const deltaProgress = -dx / dragWidth;
+      const leaf = leaves[state.dragLeafIndex];
+      leaf.targetProgress = Math.max(0, Math.min(1, state.dragStartProgress + deltaProgress));
+    }
+
+    function onPointerUp(e) {
+      if (!state.isDragging) return;
+      state.isDragging = false;
+      container.classList.remove('dragging');
+
+      const clientX = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
+      const nx = (clientX / window.innerWidth) * 2 - 1;
+
+      if (!state.dragMoved) {
+        if (state.currentSpread === 0) {
+          goToSpread(1);
+        } else if (state.currentSpread === TOTAL_LEAVES) {
+          goToSpread(0);
+        } else if (nx >= 0) {
+          goToSpread(state.currentSpread + 1);
+        } else {
+          goToSpread(state.currentSpread - 1);
+        }
+      } else if (state.dragLeafIndex >= 0) {
+        const leaf = leaves[state.dragLeafIndex];
+        const threshold = state.dragStartProgress === 0 ? 0.28 : 0.72;
+        if (leaf.targetProgress > threshold) {
+          goToSpread(state.dragLeafIndex + 1);
+        } else {
+          goToSpread(state.dragLeafIndex);
+        }
+      }
+      state.dragLeafIndex = -1;
+    }
+
+    container.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+    container.addEventListener('touchstart', onPointerDown, { passive: true });
+    window.addEventListener('touchmove', onPointerMove, { passive: true });
+    window.addEventListener('touchend', onPointerUp);
+
+    function handleResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', handleResize);
+
+    let lastClock = performance.now();
+    let texFrameCounter = 0;
+
+    buildTocPopover();
+    updateUI();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastClock) / 1000, 0.05);
+      lastClock = now;
+      state.time += dt;
+      texFrameCounter++;
+
+      for (let i = 0; i < TOTAL_LEAVES; i++) {
+        const leaf = leaves[i];
+        const speed = state.isDragging && i === state.dragLeafIndex ? 18 : 7.5;
+        leaf.progress += (leaf.targetProgress - leaf.progress) * Math.min(1, dt * speed);
+        if (Math.abs(leaf.targetProgress - leaf.progress) < 0.0005) {
+          leaf.progress = leaf.targetProgress;
+        }
+        deformLeaf(leaf);
+      }
+
+      const aspect = window.innerWidth / window.innerHeight;
+      const portraitBoost = aspect < 1 ? (1 / aspect) * 3.8 : 0;
+
+      const isClosedFront = state.currentSpread === 0;
+      const isClosedBack = state.currentSpread === TOTAL_LEAVES;
+
+      const targetBookX = isClosedFront ? -PAGE_W * 0.5 : (isClosedBack ? PAGE_W * 0.5 : 0);
+      const targetBookY = isClosedFront ? -0.35 : -0.05;
+      const targetBookRotZ = isClosedFront ? 0.032 : (isClosedBack ? -0.025 : 0);
+      const targetCamZ = (isClosedFront || isClosedBack ? 10.4 : 8.55) + portraitBoost;
+      const targetCamY = (isClosedFront ? -1.45 : -1.05);
+
+      bookGroup.position.x += (targetBookX - bookGroup.position.x) * Math.min(1, dt * 5.2);
+      bookGroup.position.y += (targetBookY - bookGroup.position.y) * Math.min(1, dt * 5.2);
+      bookGroup.rotation.z += (targetBookRotZ - bookGroup.rotation.z) * Math.min(1, dt * 5.2);
+
+      const targetCamX = state.pointerNormX * 0.24;
+      camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 3.5);
+      camera.position.y += ((targetCamY + state.pointerNormY * 0.14) - camera.position.y) * Math.min(1, dt * 3.5);
+      camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 4.5);
+      camera.lookAt(0, bookGroup.position.y * 0.5, 0);
+
+      const targetShadowScaleX = (isClosedFront || isClosedBack) ? 0.55 : 1.02;
+      const targetShadowX = isClosedFront ? PAGE_W * 0.5 : (isClosedBack ? -PAGE_W * 0.5 : 0);
+      bookShadowMesh.scale.x += (targetShadowScaleX - bookShadowMesh.scale.x) * Math.min(1, dt * 5);
+      bookShadowMesh.position.x += (targetShadowX - bookShadowMesh.position.x) * Math.min(1, dt * 5);
+
+      if (texFrameCounter % 2 === 0) {
+        updateWatchDial();
+        for (let i = 0; i < TOTAL_LEAVES; i++) {
+          const leaf = leaves[i];
+          const isVisibleOrTurning =
+            Math.abs(i - state.currentSpread) <= 1 ||
+            (leaf.progress > 0.01 && leaf.progress < 0.99);
+          if (isVisibleOrTurning) {
+            pageRenderers[leaf.frontTexObj.rendererIndex](leaf.frontTexObj.ctx, state.time);
+            leaf.frontTexObj.tex.needsUpdate = true;
+            pageRenderers[leaf.backTexObj.rendererIndex](leaf.backTexObj.ctx, state.time);
+            leaf.backTexObj.tex.needsUpdate = true;
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>
