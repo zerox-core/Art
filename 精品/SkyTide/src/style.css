@@ -1,0 +1,110 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:none}
+[hidden]{display:none!important}
+:root{color:white;font-family:"Microsoft YaHei",sans-serif;--shadow:0 2px 5px #09375466;--hud:rgba(4,42,70,.59);--edge:32px;--gold:#ffcd45}
+body{margin:0;overflow:hidden;background:#64bbff}
+#game,#ui,#cover{position:fixed;inset:0}
+#ui{pointer-events:none;background:linear-gradient(#042d542b,transparent 20%,transparent 68%,#00264c44)}
+button{pointer-events:auto;cursor:pointer;font:inherit;background:none;color:inherit;border:0;display:flex;align-items:center;justify-content:center;padding:0;gap:10px;transition:transform .16s,background-color .16s}
+button:hover{transform:translateY(-2px)}
+button:active{transform:scale(.94)}
+button:focus-visible{outline:3px solid white}
+button svg{width:20px;height:20px;stroke-width:2.35}
+nav,header,#top,#radar,#dials,#fly,#toast,#touch>*,#where{position:absolute}
+header,nav{top:26px}
+header{left:var(--edge)}
+#logo,nav,.count,#where,#dials,#dials>div,#route,#mapTitle{display:flex;align-items:center}
+#logo{font:34px/1 Flight,sans-serif;gap:10px;filter:drop-shadow(var(--shadow))}
+#logo svg{fill:white;transform:rotate(12deg);width:34px;height:34px}
+#logo em{font-style:normal;color:var(--gold)}
+.count{font:22px/1 Readout;gap:6px;text-shadow:var(--shadow)}
+.count small{font-size:17px;color:#e4f7ff}
+.count svg{width:24px;height:24px;filter:drop-shadow(0 1px 2px #432d0344)}
+.count svg+ b+svg{margin-left:10px}
+#stats{margin-top:13px;background:var(--hud);padding:6px 14px 7px 11px;border-radius:30px;width:max-content}
+nav{right:var(--edge);gap:10px}
+.tool,#touch button{width:44px;height:44px;border-radius:50%;background:var(--hud);border:1px solid #ffffff66;box-shadow:0 2px 8px #07446e1c}
+.tool:hover,#touch button:active{background:#08476c}
+#top{left:50%;top:16px;transform:translateX(-50%);width:340px}
+#compass{width:100%}
+#where{top:49px;left:0;right:0;justify-content:center;gap:5px;font-size:15px;text-shadow:0 1px 5px #003c67}
+#where svg{width:15px;height:15px;stroke-width:3}
+#radar{width:162px;aspect-ratio:1;left:var(--edge);bottom:var(--edge);border-radius:50%;background:var(--hud);border:3px solid #fffffff2;box-shadow:0 4px 12px #003d6480;padding:5px;overflow:hidden}
+#mini{width:100%;height:100%;border-radius:50%}
+#dials{bottom:var(--edge);right:var(--edge);text-shadow:var(--shadow);gap:22px}
+#dials>div{gap:8px;align-items:baseline}
+#dials>div+div{padding-left:20px;border-left:2px solid #ffffff73}
+#dials svg{filter:drop-shadow(var(--shadow));width:26px;height:26px;align-self:center}
+#dials b{font:48px/1 Readout}
+#dials small{font:21px Readout}
+#dials.boost>div:first-child{color:#ffe376}
+.action{font-weight:900;color:#172f3a;background:var(--gold);border-radius:32px;box-shadow:0 4px 0 #e9991e,0 8px 20px #02375d55,inset 0 2px 0 #ffe585;font-size:17px;min-height:50px;padding:0 26px}
+.action:hover{background:#ffdd65}
+#fly{bottom:8%;left:50%;margin-left:-99px;width:198px;height:56px;font-size:19px}
+#fly svg{fill:currentColor}
+#toast{top:19%;left:50%;transition:opacity .18s,transform .18s;transform:translate(-50%,-6px);opacity:0;background:#093754d1;padding:9px 22px;border-radius:30px;font-size:15px;font-weight:bold;white-space:nowrap}
+#toast.up{opacity:1;transform:translate(-50%,0)}
+#cover{pointer-events:auto;display:grid;place-items:center;background:#01284277;backdrop-filter:blur(5px)}
+.panel{padding:22px 24px;background:#083957f7;box-shadow:0 10px 40px #00233a66;border-radius:8px;text-align:center}
+h2{font-size:23px;margin:0;font-weight:900}
+#pauseView{width:min(340px,90%);padding:32px}
+#pauseView button{width:100%;height:42px;font-weight:bold}
+#log{margin:8px 0 24px;color:#c4eaff;font-size:14px}
+#resume{margin-bottom:14px}
+#mapView{width:min(590px,96%,calc(100dvh - 185px))}
+#mapTitle,#route{justify-content:space-between}
+#paper{position:relative;margin:14px 0 16px}
+#atlas{width:100%;display:block;border-radius:5px}
+.site{position:absolute;transform:translate(-50%,-50%);font-size:13px;background:#093652ed;padding:5px 11px;border-radius:24px;font-weight:bold;white-space:nowrap;box-shadow:var(--shadow)}
+.site.active,.site:hover{background:var(--gold);color:#12384e;transform:translate(-50%,-50%)}
+#route{text-align:left}
+#progress{margin-top:5px}
+#go{padding:0 18px;font-size:15px;min-height:44px}
+#touch{display:none}
+#stick{width:118px;height:118px;bottom:22px;left:24px;pointer-events:auto;background:#09375b59;border:2px solid #fff9;border-radius:50%;display:grid;place-items:center}
+#stick span{display:block;width:42px;height:42px;background:#ffffffbd;border-radius:50%}
+#touch button{width:56px;height:56px;bottom:32px;right:24px}
+#touch #slow{right:94px}
+
+@media(max-width:900px),(max-height:565px){
+ :root{--edge:16px}
+ #logo{font-size:24px;gap:5px}#logo svg{width:24px;height:24px}
+ header,nav{top:15px}
+ nav{gap:6px}
+ .tool{width:36px;height:36px}.tool svg{width:17px;height:17px}
+ .count{font-size:18px;gap:4px}.count small{font-size:14px}.count svg{width:20px;height:20px}
+ #stats{margin-top:8px;padding:4px 10px}
+ #top{width:235px;top:10px}#where{top:35px;font-size:13px}
+ #radar{width:112px;padding:3px;border-width:2px}
+ #dials{flex-direction:column;align-items:flex-end;gap:3px}
+ #dials>div{gap:5px}#dials>div+div{border-left:0}
+ #dials b{font-size:29px}
+ #dials svg{width:19px}
+ #dials small{font-size:15px}
+ #fly{min-height:40px;height:44px;width:158px;margin-left:-79px;font-size:16px;bottom:7%}
+}
+@media(max-width:635px){
+ #top{top:68px;width:182px}#where{top:30px}
+ #toast{top:26%}#radar{width:90px}
+ #fly{bottom:16%}
+ #mapView{padding:12px}
+ .site{font-size:11px;padding:6px 7px}
+ #go{font-size:13px;padding:0 13px;gap:5px}
+}
+@media(max-height:565px){
+ #mapView{position:relative;width:min(96%,calc(95dvh + 240px));padding:12px;display:grid;grid-template-columns:min(90dvh,55vw) 1fr;gap:12px}
+ #paper{grid-area:1/1/3;margin:0}
+ #mapTitle{align-self:start}
+ #route{flex-direction:column;gap:16px;align-self:end}#route>div{text-align:center}
+ .site{font-size:11px;padding:5px 7px}
+ #pauseView{padding:16px}#log{margin:6px 0 12px}#resume{margin-bottom:5px}
+ #toast{top:22%}
+}
+@media(pointer:coarse){
+ body[data-mode="fly"] #touch{display:block}
+ body[data-mode="fly"] #radar{top:88px;bottom:auto;width:86px}
+ body[data-mode="fly"] #dials{top:66px;bottom:auto}
+}
+@media(max-height:460px) and (max-width:635px){
+ #compass{display:none}#top{top:0}#where{top:22px}
+}
+

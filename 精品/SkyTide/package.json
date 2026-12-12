@@ -1,0 +1,20 @@
+{
+  "name": "skytide",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/exo-2": "^5.3.1",
+    "lucide": "0.545.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11",
+    "playwright-core": "1.56.1",
+    "pngjs": "7.0.0"
+  }
+}

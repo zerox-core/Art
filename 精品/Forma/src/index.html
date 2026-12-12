@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8">
+<title>FORMA® · 形态研究</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>/*css*/</style></head>
+<body>
+<header>
+  <button class="brand" id="home" aria-label="FORMA 首页"><span class="mark"></span>FORMA<sup>®</sup></button>
+  <nav><button class="active" id="exhibit">展厅</button><button id="archive">作品索引</button><button id="about">关于</button></nav>
+  <div class="tools">
+    <button id="sound" title="声音" aria-pressed="false"><span class="waveform"></span><span id="audioState">声音关</span></button>
+    <button id="fullscreen" title="全屏" aria-label="全屏"><i data-lucide="maximize"></i></button>
+  </div>
+</header>
+<main>
+  <div class="work">
+    <div class="plinth"></div>
+    <canvas id="art" role="img" aria-label="流光结"></canvas>
+  </div>
+  <section class="info" aria-live="polite">
+    <div class="edition"><b></b>FORM STUDY <span>/</span> <span id="serial"></span></div>
+    <h1 id="title">Flux</h1>
+    <div class="label"><strong id="name"></strong><span id="medium"></span></div>
+    <button id="settings" class="black"><i data-lucide="sliders-horizontal"></i>形态调节</button>
+  </section>
+  <aside id="tones" aria-label="色彩"></aside>
+  <section id="editor" hidden>
+    <div class="row"><b>形态调节</b><button id="done" aria-label="关闭" title="关闭"><i data-lucide="x"></i></button></div>
+    <div id="sliders"></div>
+    <div class="row"><button id="reset"><i data-lucide="rotate-ccw"></i>重置</button><button id="random"><i data-lucide="shuffle"></i>随机</button></div>
+  </section>
+  <div class="overlay" id="catalog" hidden></div>
+  <div class="overlay" id="notes" hidden>
+    <div><div class="edition"><b></b>FORMA STUDIO</div>
+    <h2>形态研究</h2>
+    <p>这组作品从一根闭合的线开始。它时而拧成绳结，时而舒展成花瓣。光照在曲面上，露出藏在轮廓里的细纹。</p>
+    <p>五件数字雕塑，共用一套几何语言。每一次转动，都是它们的另一面。</p>
+    <button class="black" id="return">返回展厅<i data-lucide="arrow-up-right"></i></button></div>
+    <div class="study"><img id="study" alt="环形轨迹"></div>
+  </div>
+</main>
+<footer>
+  <div class="travel"><button id="prev" class="circle" title="上一件" aria-label="上一件"><i data-lucide="arrow-left"></i></button>
+    <button id="next" class="circle" title="下一件" aria-label="下一件"><i data-lucide="arrow-right"></i></button>
+    <div class="progress"><span id="num">01</span><div><span></span></div>05</div>
+  </div>
+  <div id="strip" aria-label="作品"></div>
+  <div class="tools">
+    <button class="circle" id="pause" title="暂停" aria-label="暂停"><i data-lucide="pause"></i></button>
+    <button id="save" title="导出 PNG" aria-label="导出图像"><i data-lucide="download"></i><span>导出图像</span></button>
+  </div>
+</footer>
+<output id="notice" role="status"></output>
+<script>/*js*/</script>
+</body></html>
