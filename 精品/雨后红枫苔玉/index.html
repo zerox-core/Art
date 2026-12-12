@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kokedama · 雨后红枫苔玉</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-center: #1f1c16;
+      --bg-edge: #080706;
+      --text: rgba(244, 240, 232, 0.92);
+      --muted: rgba(244, 240, 232, 0.48);
+      --glass: rgba(18, 16, 13, 0.62);
+      --glass-border: rgba(255, 245, 228, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 48% 46%, var(--bg-center) 0%, #12100d 48%, var(--bg-edge) 100%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #stage.grabbing {
+      cursor: grabbing;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse 72% 72% at 50% 48%, transparent 38%, rgba(4, 3, 2, 0.72) 100%);
+      z-index: 2;
+    }
+
+    .title-badge {
+      position: fixed;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .title-badge h1 {
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #c8582e;
+      box-shadow: 0 0 10px rgba(200, 88, 46, 0.8);
+    }
+
+    .title-badge p {
+      margin-top: 5px;
+      font-size: 11.5px;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+
+    .stats-pill {
+      position: fixed;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      pointer-events: none;
+      font-size: 11px;
+      color: rgba(244, 240, 232, 0.44);
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .controls {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: rgba(244, 240, 232, 0.82);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 245, 228, 0.11);
+      color: #ffffff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(214, 108, 62, 0.24);
+      color: #ffcfb8;
+    }
+
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 245, 228, 0.14);
+    }
+
+    .hint-fade {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+      font-size: 11.5px;
+      color: rgba(244, 240, 232, 0.42);
+      letter-spacing: 0.04em;
+      transition: opacity 0.8s ease;
+      white-space: nowrap;
+    }
+
+    .hint-fade.hidden {
+      opacity: 0;
+    }
+
+    @media (max-width: 600px) {
+      .title-badge { top: 16px; left: 18px; }
+      .stats-pill { display: none; }
+      .controls { bottom: 16px; padding: 5px 6px; }
+      .ctrl-btn { padding: 0 10px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div class="vignette"></div>
+
+  <div class="title-badge">
+    <h1><span class="dot"></span>KOKEDAMA · 雨后苔玉</h1>
+    <p>实时微距水滴融合与枝条物理</p>
+  </div>
+
+  <div class="stats-pill" id="dropCounter">已滴落水珠 0</div>
+  <div class="hint-fade" id="hintText">滑过枫叶轻拂晃动 · 点击单片叶弹落水珠 · 点击苔玉轻压回弹 · 双击切换微距特写</div>
+
+  <div class="controls" role="toolbar" aria-label="场景控制">
+    <button class="ctrl-btn" id="swayBtn" title="微风拂过摇曳枝条">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+      <span>轻触摇曳</span>
+    </button>
+    <button class="ctrl-btn" id="mistBtn" title="喷洒细雾给叶片补水凝露 (快捷键 M)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+      <span>喷雾</span>
+    </button>
+    <div class="divider"></div>
+    <button class="ctrl-btn" id="macroBtn" title="切换微距特写镜头 (双击画面)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      <span id="macroLabel">微距特写</span>
+    </button>
+    <button class="ctrl-btn" id="moodBtn" title="切换棚拍光影氛围">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+      <span id="moodLabel">雨后微光</span>
+    </button>
+    <button class="ctrl-btn active" id="rainBtn" title="切换凝露速度">
+      <span id="rainLabel">雨后凝露</span>
+    </button>
+    <div class="divider"></div>
+    <button class="ctrl-btn" id="soundBtn" title="开关雨声与水滴音效">
+      <svg id="sndOff" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      <svg id="sndOn" style="display:none" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      <span id="soundLabel">静音</span>
+    </button>
+    <button class="ctrl-btn" id="resetBtn" title="重置视角">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+      <span>重置</span>
+    </button>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const RAIN_MODES = [
+      { name: '微雨轻露', rate: 0.55 },
+      { name: '雨后凝露', rate: 1.0 },
+      { name: '骤雨初歇', rate: 1.9 }
+    ];
+
+    const MOODS = [
+      {
+        name: '雨后微光',
+        bg: 'radial-gradient(circle at 48% 46%, #1f1c16 0%, #12100d 48%, #080706 100%)',
+        key: 0xffe9c4, keyInt: 2.15,
+        rim: 0xffb474, rimInt: 1.45,
+        glow: 0xff9c54, glowInt: 0.75
+      },
+      {
+        name: '林间晨雾',
+        bg: 'radial-gradient(circle at 50% 42%, #1a2422 0%, #0f1615 50%, #060908 100%)',
+        key: 0xdff5ff, keyInt: 2.05,
+        rim: 0x9ce2d0, rimInt: 1.55,
+        glow: 0x8ad8c4, glowInt: 0.65
+      },
+      {
+        name: '暮色枫红',
+        bg: 'radial-gradient(circle at 46% 44%, #271814 0%, #150d0b 50%, #070505 100%)',
+        key: 0xffbe88, keyInt: 2.35,
+        rim: 0xff6e3a, rimInt: 1.85,
+        glow: 0xff5a28, glowInt: 1.15
+      }
+    ];
+
+    const state = {
+      rainModeIdx: 1,
+      moodIdx: 0,
+      macroMode: false,
+      soundOn: false,
+      droppedCount: 0,
+      theta: 0.22,
+      phi: 1.38,
+      radius: 5.55,
+      lookY: 0.32,
+      targetTheta: 0.22,
+      targetPhi: 1.38,
+      targetRadius: 5.55,
+      targetLookY: 0.32,
+      swayX: 0,
+      swayZ: 0,
+      velX: 0,
+      velZ: 0,
+      mossSquash: 0,
+      mossSquashVel: 0,
+      isDown: false,
+      dragged: false,
+      downX: 0,
+      downY: 0,
+      lastX: 0,
+      lastY: 0,
+      prevHoverX: 0,
+      prevHoverY: 0,
+      time: 0
+    };
+
+    let audioCtx = null;
+    function playDropSound(size = 1) {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const baseFreq = 620 + Math.random() * 260 - size * 120;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.65, now + 0.085);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.065, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } catch (e) {}
+    }
+
+    let rainGainNode = null;
+    function setRainAmbience(enabled) {
+      try {
+        if (!audioCtx && enabled) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (enabled && !rainGainNode) {
+          const sr = audioCtx.sampleRate;
+          const buf = audioCtx.createBuffer(1, sr * 2, sr);
+          const d = buf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < d.length; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + w * 0.029;
+            b1 = 0.985 * b1 + w * 0.032;
+            b2 = 0.950 * b2 + w * 0.048;
+            d[i] = (b0 + b1 + b2 + w * 0.015) * 0.25;
+          }
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1250;
+          filter.Q.value = 0.5;
+          rainGainNode = audioCtx.createGain();
+          rainGainNode.gain.value = 0.05;
+          src.connect(filter);
+          filter.connect(rainGainNode);
+          rainGainNode.connect(audioCtx.destination);
+          src.start();
+        } else if (rainGainNode) {
+          rainGainNode.gain.setTargetAtTime(enabled ? 0.05 : 0.0001, audioCtx.currentTime, 0.15);
+        }
+      } catch (e) {}
+    }
+
+    function playMistSound() {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) return;
+        const sr = audioCtx.sampleRate;
+        const len = Math.floor(sr * 0.28);
+        const buf = audioCtx.createBuffer(1, len, sr);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const t = i / len;
+          d[i] = (Math.random() * 2 - 1) * Math.sin(t * Math.PI) * 0.22;
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 3200;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.09, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(audioCtx.destination);
+        src.start();
+      } catch (e) {}
+    }
+
+    const stage = document.getElementById('stage');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 60);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    stage.appendChild(renderer.domElement);
+
+    const keyLight = new THREE.DirectionalLight(0xffe9c4, 2.15);
+    keyLight.position.set(-4.2, 6.4, 3.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0008;
+    scene.add(keyLight);
+
+    const backRimLight = new THREE.DirectionalLight(0xffb474, 1.45);
+    backRimLight.position.set(2.4, 4.2, -5.2);
+    scene.add(backRimLight);
+
+    const fillLight = new THREE.HemisphereLight(0x8ea4b8, 0x1c2114, 0.65);
+    scene.add(fillLight);
+
+    const canopyGlow = new THREE.PointLight(0xff9c54, 0.75, 7);
+    canopyGlow.position.set(-1.1, 2.2, 1.4);
+    scene.add(canopyGlow);
+
+    function createStudioEnvMap() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      const bg = ctx.createLinearGradient(0, 0, 0, 256);
+      bg.addColorStop(0, '#3a3428');
+      bg.addColorStop(0.5, '#191813');
+      bg.addColorStop(1, '#0c0d09');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 256);
+
+      const s1 = ctx.createRadialGradient(130, 62, 6, 130, 62, 72);
+      s1.addColorStop(0, 'rgba(255, 250, 235, 1.0)');
+      s1.addColorStop(0.4, 'rgba(255, 232, 195, 0.65)');
+      s1.addColorStop(1, 'rgba(255, 220, 175, 0)');
+      ctx.fillStyle = s1;
+      ctx.fillRect(40, 0, 190, 150);
+
+      const s2 = ctx.createRadialGradient(380, 90, 4, 380, 90, 52);
+      s2.addColorStop(0, 'rgba(210, 232, 255, 0.85)');
+      s2.addColorStop(1, 'rgba(180, 210, 240, 0)');
+      ctx.fillStyle = s2;
+      ctx.fillRect(310, 20, 150, 140);
+
+      const g3 = ctx.createRadialGradient(256, 210, 15, 256, 210, 130);
+      g3.addColorStop(0, 'rgba(115, 148, 52, 0.48)');
+      g3.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g3;
+      ctx.fillRect(0, 110, 512, 146);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+    scene.environment = createStudioEnvMap();
+
+    const kokedamaRoot = new THREE.Group();
+    kokedamaRoot.position.y = -0.35;
+    scene.add(kokedamaRoot);
+
+    let seed = 42197;
+    function rand() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+
+    const MOSS_BASE_R = 1.14;
+    function getMossRadius(nx, ny, nz) {
+      const n1 = Math.sin(nx * 3.4 + 0.5) * Math.cos(ny * 3.1 - 0.3) * Math.sin(nz * 3.7 + 1.1);
+      const n2 = Math.sin(nx * 7.2 - ny * 5.8 + nz * 6.4) * 0.45;
+      const squash = ny < 0 ? 0.94 : 0.97;
+      return MOSS_BASE_R * squash * (1.0 + n1 * 0.085 + n2 * 0.035);
+    }
+
+    function buildMossBall() {
+      const group = new THREE.Group();
+
+      const coreGeo = new THREE.IcosahedronGeometry(1.0, 5);
+      const pos = coreGeo.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+      const col = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const len = Math.hypot(vx, vy, vz) || 1;
+        const nx = vx / len, ny = vy / len, nz = vz / len;
+        const r = getMossRadius(nx, ny, nz) * 0.96;
+        pos.setXYZ(i, nx * r, ny * r, nz * r);
+
+        const patch = Math.sin(nx * 5.2 + nz * 4.1) * 0.5 + 0.5;
+        const topLight = Math.max(0, ny * 0.5 + 0.5);
+        col.setRGB(
+          0.09 + patch * 0.11 + topLight * 0.06,
+          0.13 + patch * 0.17 + topLight * 0.11,
+          0.04 + patch * 0.04
+        );
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+      coreGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      coreGeo.computeVertexNormals();
+
+      const coreMesh = new THREE.Mesh(
+        coreGeo,
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 })
+      );
+      coreMesh.receiveShadow = true;
+      coreMesh.castShadow = true;
+      group.add(coreMesh);
+
+      const twineMat = new THREE.MeshStandardMaterial({ color: 0x2a2117, roughness: 0.95 });
+      for (let s = 0; s < 5; s++) {
+        const pts = [];
+        const tilt = (s / 5) * Math.PI + 0.25;
+        const yaw = s * 1.15;
+        for (let k = 0; k <= 36; k++) {
+          const a = (k / 36) * Math.PI * 2;
+          let x = Math.cos(a);
+          let y = Math.sin(a) * Math.cos(tilt);
+          let z = Math.sin(a) * Math.sin(tilt);
+          const rx = x * Math.cos(yaw) - z * Math.sin(yaw);
+          const rz = x * Math.sin(yaw) + z * Math.cos(yaw);
+          const r = getMossRadius(rx, y, rz) * 0.995;
+          pts.push(new THREE.Vector3(rx * r, y * r, rz * r));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts, true);
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.011, 5, true), twineMat));
+      }
+
+      // Layer 1: 14,000 fine velvety moss filaments with root-to-tip AO & tip glow
+      const BLADE_COUNT = 14000;
+      const bladeGeo = new THREE.BufferGeometry();
+      const bladeVerts = new Float32Array([
+        -0.015, 0.000, 0.000,   0.015, 0.000, 0.000,   0.011, 0.085, 0.014,
+        -0.015, 0.000, 0.000,   0.011, 0.085, 0.014,  -0.011, 0.085, 0.014,
+        -0.011, 0.085, 0.014,   0.011, 0.085, 0.014,   0.006, 0.175, 0.044,
+        -0.011, 0.085, 0.014,   0.006, 0.175, 0.044,  -0.006, 0.175, 0.044,
+        -0.006, 0.175, 0.044,   0.006, 0.175, 0.044,   0.000, 0.275, 0.088
+      ]);
+      const bladeVCols = new Float32Array([
+        0.24, 0.28, 0.18,   0.24, 0.28, 0.18,   0.62, 0.70, 0.48,
+        0.24, 0.28, 0.18,   0.62, 0.70, 0.48,   0.62, 0.70, 0.48,
+        0.62, 0.70, 0.48,   0.62, 0.70, 0.48,   0.92, 0.98, 0.74,
+        0.62, 0.70, 0.48,   0.92, 0.98, 0.74,   0.92, 0.98, 0.74,
+        0.92, 0.98, 0.74,   0.92, 0.98, 0.74,   1.22, 1.26, 0.88
+      ]);
+      bladeGeo.setAttribute('position', new THREE.BufferAttribute(bladeVerts, 3));
+      bladeGeo.setAttribute('color', new THREE.BufferAttribute(bladeVCols, 3));
+      bladeGeo.computeVertexNormals();
+
+      const mossMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.84,
+        metalness: 0.01,
+        side: THREE.DoubleSide
+      });
+
+      const mossInst = new THREE.InstancedMesh(bladeGeo, mossMat, BLADE_COUNT);
+      const dummy = new THREE.Object3D();
+      const up = new THREE.Vector3(0, 1, 0);
+      const normal = new THREE.Vector3();
+      const q = new THREE.Quaternion();
+      const c = new THREE.Color();
+
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < BLADE_COUNT; i++) {
+        const y = 1 - (i / (BLADE_COUNT - 1)) * 2;
+        const rad = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = golden * i + (rand() - 0.5) * 0.26;
+        const nx = Math.cos(theta) * rad, ny = y, nz = Math.sin(theta) * rad;
+
+        const clump = Math.pow(Math.sin(nx * 6.8 + ny * 5.4) * Math.cos(nz * 6.2) * 0.5 + 0.5, 1.25);
+        const cushion = Math.sin(nx * 11.5 - nz * 9.5 + ny * 8.2) * 0.5 + 0.5;
+        const r = getMossRadius(nx, ny, nz) * (0.945 + clump * 0.045 + rand() * 0.025);
+        dummy.position.set(nx * r, ny * r, nz * r);
+
+        normal.set(nx, ny, nz).normalize();
+        q.setFromUnitVectors(up, normal);
+        dummy.quaternion.copy(q);
+        dummy.rotateY(rand() * Math.PI * 2);
+        dummy.rotateX((rand() - 0.5) * 0.92);
+
+        const scaleH = 0.72 + clump * 0.95 + cushion * 0.42 + rand() * 0.55;
+        const scaleW = 0.78 + rand() * 0.75;
+        dummy.scale.set(scaleW, scaleH, scaleW);
+        dummy.updateMatrix();
+        mossInst.setMatrixAt(i, dummy.matrix);
+
+        const sun = Math.max(0, ny * 0.55 + 0.45);
+        const hue = 0.195 + rand() * 0.065 - (1 - sun) * 0.02;
+        const sat = 0.46 + clump * 0.26;
+        const light = 0.11 + sun * 0.19 + clump * 0.11 + (rand() > 0.84 ? 0.09 : 0);
+        c.setHSL(hue, sat, light);
+        mossInst.setColorAt(i, c);
+      }
+      mossInst.instanceMatrix.needsUpdate = true;
+      mossInst.instanceColor.needsUpdate = true;
+      group.add(mossInst);
+
+      // Layer 2: 3,200 3D Star-Moss Rosette Tufts
+      const TUFT_COUNT = 3200;
+      const tuftVerts = [], tuftCols = [];
+      for (let p = 0; p < 3; p++) {
+        const ang = (p / 3) * Math.PI;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const w0 = 0.032, w1 = 0.022, h1 = 0.11, h2 = 0.20;
+        const tri = [
+          [-w0*ca, 0, -w0*sa,   w0*ca, 0, w0*sa,   w1*ca, h1, w1*sa],
+          [-w0*ca, 0, -w0*sa,   w1*ca, h1, w1*sa, -w1*ca, h1, -w1*sa],
+          [-w1*ca, h1, -w1*sa,  w1*ca, h1, w1*sa,  0, h2, 0]
+        ];
+        const tc = [
+          [0.25,0.30,0.18,  0.25,0.30,0.18,  0.75,0.85,0.52],
+          [0.25,0.30,0.18,  0.75,0.85,0.52,  0.75,0.85,0.52],
+          [0.75,0.85,0.52,  0.75,0.85,0.52,  1.20,1.25,0.82]
+        ];
+        tri.forEach(a => tuftVerts.push(...a));
+        tc.forEach(a => tuftCols.push(...a));
+      }
+      const tuftGeo = new THREE.BufferGeometry();
+      tuftGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tuftVerts), 3));
+      tuftGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(tuftCols), 3));
+      tuftGeo.computeVertexNormals();
+
+      const tuftInst = new THREE.InstancedMesh(tuftGeo, mossMat, TUFT_COUNT);
+      for (let i = 0; i < TUFT_COUNT; i++) {
+        const y = 1 - (i / (TUFT_COUNT - 1)) * 2;
+        const rad = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = golden * i * 1.37 + (rand() - 0.5) * 0.4;
+        const nx = Math.cos(theta) * rad, ny = y, nz = Math.sin(theta) * rad;
+        const clump = Math.sin(nx * 6.8 + ny * 5.4) * Math.cos(nz * 6.2) * 0.5 + 0.5;
+        const r = getMossRadius(nx, ny, nz) * (0.96 + clump * 0.05);
+        dummy.position.set(nx * r, ny * r, nz * r);
+
+        normal.set(nx, ny, nz).normalize();
+        q.setFromUnitVectors(up, normal);
+        dummy.quaternion.copy(q);
+        dummy.rotateY(rand() * Math.PI * 2);
+        dummy.rotateX((rand() - 0.5) * 0.45);
+
+        const s = 0.8 + clump * 0.9 + rand() * 0.55;
+        dummy.scale.set(s, s * (0.85 + rand() * 0.45), s);
+        dummy.updateMatrix();
+        tuftInst.setMatrixAt(i, dummy.matrix);
+
+        const sun = Math.max(0, ny * 0.55 + 0.45);
+        c.setHSL(0.21 + rand() * 0.05, 0.52 + clump * 0.22, 0.14 + sun * 0.20 + clump * 0.10);
+        tuftInst.setColorAt(i, c);
+      }
+      tuftInst.instanceMatrix.needsUpdate = true;
+      tuftInst.instanceColor.needsUpdate = true;
+      group.add(tuftInst);
+
+      // Layer 3: 2,400 Backlit Macro Fuzz Halo Strands
+      const FUZZ_COUNT = 2400;
+      const fuzzGeo = new THREE.BufferGeometry();
+      const fuzzVerts = new Float32Array([
+        -0.0055, 0.00, 0.00,   0.0055, 0.00, 0.00,   0.0025, 0.20, 0.035,
+        -0.0055, 0.00, 0.00,   0.0025, 0.20, 0.035, -0.0025, 0.20, 0.035,
+        -0.0025, 0.20, 0.035,  0.0025, 0.20, 0.035,  0.0000, 0.36, 0.105
+      ]);
+      const fuzzCols = new Float32Array([
+        0.35, 0.42, 0.24,  0.35, 0.42, 0.24,  0.95, 1.05, 0.65,
+        0.35, 0.42, 0.24,  0.95, 1.05, 0.65,  0.95, 1.05, 0.65,
+        0.95, 1.05, 0.65,  0.95, 1.05, 0.65,  1.45, 1.48, 0.96
+      ]);
+      fuzzGeo.setAttribute('position', new THREE.BufferAttribute(fuzzVerts, 3));
+      fuzzGeo.setAttribute('color', new THREE.BufferAttribute(fuzzCols, 3));
+      fuzzGeo.computeVertexNormals();
+
+      const fuzzMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        emissive: 0x263210,
+        emissiveIntensity: 0.38,
+        roughness: 0.72,
+        side: THREE.DoubleSide
+      });
+      const fuzzInst = new THREE.InstancedMesh(fuzzGeo, fuzzMat, FUZZ_COUNT);
+      for (let i = 0; i < FUZZ_COUNT; i++) {
+        const y = 1 - (i / (FUZZ_COUNT - 1)) * 2;
+        const rad = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = golden * i * 1.91 + (rand() - 0.5) * 0.5;
+        const nx = Math.cos(theta) * rad, ny = y, nz = Math.sin(theta) * rad;
+        const r = getMossRadius(nx, ny, nz) * (0.98 + rand() * 0.045);
+        dummy.position.set(nx * r, ny * r, nz * r);
+
+        normal.set(nx, ny, nz).normalize();
+        q.setFromUnitVectors(up, normal);
+        dummy.quaternion.copy(q);
+        dummy.rotateY(rand() * Math.PI * 2);
+        dummy.rotateX((rand() - 0.5) * 0.85);
+
+        const s = 0.75 + rand() * 0.75;
+        dummy.scale.set(0.85, s, 0.85);
+        dummy.updateMatrix();
+        fuzzInst.setMatrixAt(i, dummy.matrix);
+
+        const sun = Math.max(0, ny * 0.5 + 0.5);
+        c.setHSL(0.20 + rand() * 0.06, 0.48, 0.24 + sun * 0.24);
+        fuzzInst.setColorAt(i, c);
+      }
+      fuzzInst.instanceMatrix.needsUpdate = true;
+      fuzzInst.instanceColor.needsUpdate = true;
+      group.add(fuzzInst);
+
+      // Surface glittering micro-dew beads
+      const DEW_COUNT = 160;
+      const dewGeo = new THREE.SphereGeometry(0.015, 10, 10);
+      const dewMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf4fff8,
+        roughness: 0.04,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 2.2,
+        transparent: true,
+        opacity: 0.88
+      });
+      const dewInst = new THREE.InstancedMesh(dewGeo, dewMat, DEW_COUNT);
+      for (let i = 0; i < DEW_COUNT; i++) {
+        const y = -0.3 + rand() * 1.3;
+        const rad = Math.sqrt(Math.max(0.01, 1 - y * y));
+        const a = rand() * Math.PI * 2;
+        const nx = Math.cos(a) * rad, ny = y, nz = Math.sin(a) * rad;
+        const r = getMossRadius(nx, ny, nz) + 0.06 + rand() * 0.09;
+        dummy.position.set(nx * r, ny * r, nz * r);
+        const s = 0.55 + rand() * 1.15;
+        dummy.scale.set(s, s * 0.88, s);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        dewInst.setMatrixAt(i, dummy.matrix);
+      }
+      dewInst.instanceMatrix.needsUpdate = true;
+      group.add(dewInst);
+
+      return group;
+    }
+
+    const mossBall = buildMossBall();
+    kokedamaRoot.add(mossBall);
+
+    const branchPivot = new THREE.Group();
+    branchPivot.position.set(0.02, getMossRadius(0, 1, 0) * 0.92, 0.02);
+    kokedamaRoot.add(branchPivot);
+
+    function createMapleLeafTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+
+      const grad = ctx.createRadialGradient(256, 420, 20, 256, 220, 320);
+      grad.addColorStop(0, '#5a1d14');
+      grad.addColorStop(0.35, '#9d2d1b');
+      grad.addColorStop(0.72, '#cf4d24');
+      grad.addColorStop(1, '#e87938');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < 40; i++) {
+        const x = rand() * 512, y = rand() * 512, r = 20 + rand() * 55;
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, rand() > 0.5 ? 'rgba(255, 162, 82, 0.14)' : 'rgba(65, 16, 12, 0.16)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+
+      ctx.strokeStyle = 'rgba(255, 205, 155, 0.28)';
+      ctx.lineCap = 'round';
+      const veinAngles = [-1.15, -0.72, -0.35, 0, 0.35, 0.72, 1.15];
+      const veinLens = [180, 275, 350, 405, 350, 275, 180];
+      veinAngles.forEach((ang, idx) => {
+        const len = veinLens[idx];
+        const ex = 256 + Math.sin(ang) * len;
+        const ey = 460 - Math.cos(ang) * len;
+        ctx.lineWidth = idx === 3 ? 3.2 : 2.1;
+        ctx.beginPath(); ctx.moveTo(256, 460); ctx.lineTo(ex, ey); ctx.stroke();
+
+        ctx.lineWidth = 1.0;
+        for (let k = 1; k <= 5; k++) {
+          const f = k / 6;
+          const bx = 256 + Math.sin(ang) * len * f;
+          const by = 460 - Math.cos(ang) * len * f;
+          const sLen = 28 * (1 - f * 0.55);
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.lineTo(bx + Math.sin(ang + 0.55) * sLen, by - Math.cos(ang + 0.55) * sLen);
+          ctx.moveTo(bx, by);
+          ctx.lineTo(bx + Math.sin(ang - 0.55) * sLen, by - Math.cos(ang - 0.55) * sLen);
+          ctx.stroke();
+        }
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createMapleLeafGeometry() {
+      const shape = new THREE.Shape();
+      const lobes = [
+        { ang: -1.32, len: 0.36, w: 0.11 },
+        { ang: -0.84, len: 0.62, w: 0.14 },
+        { ang: -0.40, len: 0.84, w: 0.16 },
+        { ang:  0.00, len: 1.00, w: 0.17 },
+        { ang:  0.40, len: 0.84, w: 0.16 },
+        { ang:  0.84, len: 0.62, w: 0.14 },
+        { ang:  1.32, len: 0.36, w: 0.11 }
+      ];
+
+      const pts = [[0, 0]];
+      lobes.forEach((l, i) => {
+        const aL = l.ang - l.w, aR = l.ang + l.w;
+        const valleyR = 0.20 + (i === 0 || i === 6 ? -0.05 : 0.04);
+        pts.push([Math.sin(aL) * l.len * 0.52, Math.cos(aL) * l.len * 0.52]);
+        pts.push([Math.sin(l.ang - l.w * 0.45) * l.len * 0.78, Math.cos(l.ang - l.w * 0.45) * l.len * 0.78]);
+        pts.push([Math.sin(l.ang) * l.len, Math.cos(l.ang) * l.len]);
+        pts.push([Math.sin(l.ang + l.w * 0.45) * l.len * 0.78, Math.cos(l.ang + l.w * 0.45) * l.len * 0.78]);
+        pts.push([Math.sin(aR) * l.len * 0.52, Math.cos(aR) * l.len * 0.52]);
+        if (i < lobes.length - 1) {
+          const midA = (l.ang + lobes[i + 1].ang) * 0.5;
+          pts.push([Math.sin(midA) * valleyR, Math.cos(midA) * valleyR]);
+        }
+      });
+      pts.push([0, 0]);
+
+      shape.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+
+      const geo = new THREE.ShapeGeometry(shape, 4);
+      const p = geo.attributes.position;
+      const uvs = geo.attributes.uv;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i);
+        uvs.setXY(i, x * 0.5 + 0.5, 1 - y * 0.92);
+        const droop = -Math.pow(y, 1.8) * 0.26;
+        const cup = Math.abs(x) * 0.11;
+        p.setXYZ(i, x, droop + cup, y);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const mapleLeafGeo = createMapleLeafGeometry();
+    const mapleLeafMat = new THREE.MeshPhysicalMaterial({
+      map: createMapleLeafTexture(),
+      color: 0xffd2be,
+      emissive: 0x3b1006,
+      emissiveIntensity: 0.42,
+      roughness: 0.24,
+      metalness: 0.02,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.16,
+      side: THREE.DoubleSide
+    });
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x3c271b, roughness: 0.82, metalness: 0.04 });
+    const leafAnchors = [];
+
+    function buildMapleSprig() {
+      const mainPts = [
+        new THREE.Vector3(0, -0.08, 0),
+        new THREE.Vector3(-0.04, 0.38, 0.05),
+        new THREE.Vector3(-0.14, 0.88, -0.02),
+        new THREE.Vector3(0.06, 1.38, 0.06),
+        new THREE.Vector3(0.24, 1.76, -0.04)
+      ];
+      const mainCurve = new THREE.CatmullRomCurve3(mainPts);
+      const mainGeo = new THREE.TubeGeometry(mainCurve, 32, 0.022, 8, false);
+      const mp = mainGeo.attributes.position;
+      for (let i = 0; i < mp.count; i++) {
+        const vy = mp.getY(i);
+        const t = Math.max(0, Math.min(1, vy / 1.8));
+        const center = mainCurve.getPoint(t);
+        const taper = 1.0 - t * 0.62;
+        mp.setXYZ(
+          i,
+          center.x + (mp.getX(i) - center.x) * taper,
+          center.y + (mp.getY(i) - center.y) * taper,
+          center.z + (mp.getZ(i) - center.z) * taper
+        );
+      }
+      mainGeo.computeVertexNormals();
+      const mainStem = new THREE.Mesh(mainGeo, woodMat);
+      mainStem.castShadow = true;
+      branchPivot.add(mainStem);
+
+      const twigs = [
+        [new THREE.Vector3(-0.10, 0.72, 0.01), new THREE.Vector3(-0.42, 1.02, 0.16), new THREE.Vector3(-0.74, 1.18, 0.24)],
+        [new THREE.Vector3(-0.04, 1.08, 0.02), new THREE.Vector3(0.32, 1.24, 0.28), new THREE.Vector3(0.62, 1.34, 0.42)],
+        [new THREE.Vector3(0.02, 1.28, 0.05), new THREE.Vector3(-0.28, 1.56, -0.22), new THREE.Vector3(-0.52, 1.74, -0.34)],
+        [new THREE.Vector3(0.14, 1.55, 0.01), new THREE.Vector3(0.46, 1.78, -0.18), new THREE.Vector3(0.72, 1.88, -0.26)]
+      ];
+      twigs.forEach((pts) => {
+        const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.0105, 6, false), woodMat);
+        mesh.castShadow = true;
+        branchPivot.add(mesh);
+      });
+
+      const leafSpecs = [
+        { pos: [-0.74, 1.18, 0.24], rot: [0.32, -1.25, 0.15], scale: 0.54 },
+        { pos: [-0.52, 1.09, 0.19], rot: [0.42, -2.15, -0.10], scale: 0.44 },
+        { pos: [0.62, 1.34, 0.42], rot: [0.36, 0.78, -0.14], scale: 0.56 },
+        { pos: [0.36, 1.26, 0.30], rot: [0.46, 1.55, 0.12], scale: 0.42 },
+        { pos: [-0.52, 1.74, -0.34], rot: [0.28, -2.45, 0.18], scale: 0.50 },
+        { pos: [-0.28, 1.56, -0.22], rot: [0.38, -1.75, -0.12], scale: 0.38 },
+        { pos: [0.72, 1.88, -0.26], rot: [0.26, 1.92, -0.18], scale: 0.48 },
+        { pos: [0.44, 1.76, -0.16], rot: [0.40, 2.55, 0.10], scale: 0.36 },
+        { pos: [0.24, 1.76, -0.04], rot: [0.22, 0.25, 0.06], scale: 0.46 },
+        { pos: [0.06, 1.38, 0.06], rot: [0.48, -0.35, -0.16], scale: 0.48 },
+        { pos: [-0.14, 0.88, -0.02], rot: [0.52, 2.85, 0.12], scale: 0.40 }
+      ];
+
+      leafSpecs.forEach((spec, idx) => {
+        const holder = new THREE.Group();
+        holder.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+        holder.rotation.set(spec.rot[0], spec.rot[1], spec.rot[2]);
+
+        const leafMesh = new THREE.Mesh(mapleLeafGeo, mapleLeafMat);
+        leafMesh.scale.setScalar(spec.scale);
+        leafMesh.castShadow = true;
+        leafMesh.receiveShadow = true;
+        leafMesh.userData.leafIdx = idx;
+        holder.add(leafMesh);
+        branchPivot.add(holder);
+
+        leafAnchors.push({
+          idx,
+          mesh: leafMesh,
+          holder,
+          scale: spec.scale,
+          baseRotX: spec.rot[0],
+          baseRotZ: spec.rot[2],
+          offX: 0,
+          offZ: 0,
+          velX: 0,
+          velZ: 0,
+          tipDrop: null
+        });
+      });
+    }
+    buildMapleSprig();
+
+    const dropletGeo = new THREE.SphereGeometry(1, 18, 18);
+    const dropletMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.02,
+      metalness: 0.04,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 2.8,
+      transparent: true,
+      opacity: 0.84
+    });
+
+    const activeDrops = [];
+    const splashParticles = [];
+    const rippleRings = [];
+    const rippleGeo = new THREE.RingGeometry(0.015, 0.032, 24);
+    const dropCounterEl = document.getElementById('dropCounter');
+
+    function getLeafPointWorld(anchor, u, sideOffset = 0) {
+      const localY = (-Math.pow(u, 1.8) * 0.26 + Math.abs(sideOffset) * 0.11) * anchor.scale + 0.018;
+      const localPos = new THREE.Vector3(sideOffset * anchor.scale, localY, u * anchor.scale);
+      anchor.holder.updateMatrixWorld(true);
+      return localPos.applyMatrix4(anchor.holder.matrixWorld);
+    }
+
+    function spawnSlidingDrop(anchor) {
+      const mesh = new THREE.Mesh(dropletGeo, dropletMat);
+      const r = 0.020 + Math.random() * 0.014;
+      mesh.scale.set(r, r * 0.72, r * 1.15);
+      scene.add(mesh);
+
+      activeDrops.push({
+        phase: 'sliding',
+        anchor,
+        u: 0.18 + Math.random() * 0.28,
+        side: (Math.random() - 0.5) * 0.16,
+        speed: 0.09 + Math.random() * 0.08,
+        radius: r,
+        mesh,
+        vel: new THREE.Vector3(),
+        wobble: 0
+      });
+    }
+
+    function ensureTipDrop(anchor, initialRadius) {
+      if (anchor.tipDrop && anchor.tipDrop.phase === 'tip') {
+        const r1 = anchor.tipDrop.radius;
+        const rNew = Math.cbrt(r1 * r1 * r1 + initialRadius * initialRadius * initialRadius);
+        anchor.tipDrop.radius = Math.min(rNew, 0.072);
+        anchor.tipDrop.wobble = 1.0;
+        return anchor.tipDrop;
+      }
+      const mesh = new THREE.Mesh(dropletGeo, dropletMat);
+      scene.add(mesh);
+      const drop = {
+        phase: 'tip',
+        anchor,
+        radius: initialRadius,
+        mesh,
+        vel: new THREE.Vector3(),
+        wobble: 0.8
+      };
+      anchor.tipDrop = drop;
+      activeDrops.push(drop);
+      return drop;
+    }
+
+    function detachTipDrop(drop, extraImpulse = 0) {
+      if (drop.phase !== 'tip') return;
+      drop.phase = 'falling';
+      if (drop.anchor.tipDrop === drop) drop.anchor.tipDrop = null;
+      drop.vel.set(
+        (Math.random() - 0.5) * 0.15 + state.velX * 0.35,
+        -0.12 - extraImpulse,
+        (Math.random() - 0.5) * 0.15 + state.velZ * 0.35
+      );
+    }
+
+    function spawnMossSplash(pos, count = 5) {
+      playDropSound(0.9);
+      state.droppedCount++;
+      dropCounterEl.textContent = `已滴落水珠 ${state.droppedCount}`;
+      state.mossSquashVel -= 0.12;
+
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xdff7e5,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const ring = new THREE.Mesh(rippleGeo, ringMat);
+      ring.position.copy(pos);
+      const n = pos.clone().sub(new THREE.Vector3(0, kokedamaRoot.position.y, 0)).normalize();
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      ring.position.addScaledVector(n, 0.03);
+      scene.add(ring);
+      rippleRings.push({ mesh: ring, mat: ringMat, life: 1.0 });
+
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(dropletGeo, dropletMat);
+        const r = 0.010 + Math.random() * 0.009;
+        m.scale.setScalar(r);
+        m.position.copy(pos);
+        scene.add(m);
+        const a = Math.random() * Math.PI * 2;
+        const sp = 0.35 + Math.random() * 0.55;
+        splashParticles.push({
+          mesh: m,
+          vel: new THREE.Vector3(Math.cos(a) * sp, 0.55 + Math.random() * 0.55, Math.sin(a) * sp),
+          life: 1.0,
+          baseR: r
+        });
+      }
+    }
+
+    function sprayMistBurst() {
+      playMistSound();
+      hintText.classList.add('hidden');
+      for (let i = 0; i < 28; i++) {
+        const m = new THREE.Mesh(dropletGeo, dropletMat);
+        const r = 0.009 + Math.random() * 0.008;
+        m.scale.setScalar(r);
+        m.position.set(-1.35 + Math.random() * 0.3, 1.55 + (Math.random() - 0.5) * 0.6, 0.75 + (Math.random() - 0.5) * 0.6);
+        scene.add(m);
+        splashParticles.push({
+          mesh: m,
+          vel: new THREE.Vector3(1.8 + Math.random() * 1.4, -0.25 + (Math.random() - 0.5) * 0.7, -0.75 + (Math.random() - 0.5) * 0.9),
+          life: 1.0,
+          baseR: r
+        });
+      }
+      state.velZ -= 0.75;
+      leafAnchors.forEach((a) => {
+        if (Math.random() < 0.72 && activeDrops.length < 44) spawnSlidingDrop(a);
+      });
+    }
+
+    leafAnchors.forEach((a, idx) => {
+      if (idx % 2 === 0) ensureTipDrop(a, 0.030 + Math.random() * 0.015);
+      if (idx % 3 === 0) spawnSlidingDrop(a);
+    });
+
+    const mistCount = 90;
+    const mistGeo = new THREE.BufferGeometry();
+    const mistPos = new Float32Array(mistCount * 3);
+    for (let i = 0; i < mistCount; i++) {
+      mistPos[i * 3] = (Math.random() - 0.5) * 11;
+      mistPos[i * 3 + 1] = (Math.random() - 0.5) * 8;
+      mistPos[i * 3 + 2] = -2.5 - Math.random() * 5;
+    }
+    mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
+    const mistCanvas = document.createElement('canvas');
+    mistCanvas.width = 64; mistCanvas.height = 64;
+    const mctx = mistCanvas.getContext('2d');
+    const mg = mctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    mg.addColorStop(0, 'rgba(255, 244, 224, 0.35)');
+    mg.addColorStop(0.5, 'rgba(255, 236, 208, 0.10)');
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    mctx.fillStyle = mg;
+    mctx.fillRect(0, 0, 64, 64);
+
+    const mistPoints = new THREE.Points(
+      mistGeo,
+      new THREE.PointsMaterial({
+        map: new THREE.CanvasTexture(mistCanvas),
+        size: 0.24,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    scene.add(mistPoints);
+
+    const hintText = document.getElementById('hintText');
+    const swayBtn = document.getElementById('swayBtn');
+    const mistBtn = document.getElementById('mistBtn');
+    const macroBtn = document.getElementById('macroBtn');
+    const macroLabel = document.getElementById('macroLabel');
+    const moodBtn = document.getElementById('moodBtn');
+    const moodLabel = document.getElementById('moodLabel');
+    const rainBtn = document.getElementById('rainBtn');
+    const rainLabel = document.getElementById('rainLabel');
+    const soundBtn = document.getElementById('soundBtn');
+    const soundLabel = document.getElementById('soundLabel');
+    const sndOn = document.getElementById('sndOn');
+    const sndOff = document.getElementById('sndOff');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const leafMeshes = leafAnchors.map(a => a.mesh);
+    const mossCoreMesh = mossBall.children[0];
+
+    function flickLeaf(anchor, strength = 1.0, dirX = 0, dirZ = 0) {
+      anchor.velX += (2.8 + Math.random() * 1.4) * strength + dirX;
+      anchor.velZ += ((Math.random() - 0.5) * 3.0) * strength + dirZ;
+      state.velX += 0.45 * strength;
+      state.velZ += (dirZ * 0.25) + (Math.random() - 0.5) * 0.45 * strength;
+      hintText.classList.add('hidden');
+      if (anchor.tipDrop && anchor.tipDrop.phase === 'tip') {
+        detachTipDrop(anchor.tipDrop, 0.22 * strength);
+      }
+      activeDrops.forEach((d) => {
+        if (d.anchor === anchor && d.phase === 'sliding') d.speed += 0.28 * strength;
+      });
+    }
+
+    function impulseBranch(ix, iz, shakeDrops = true) {
+      state.velX += ix;
+      state.velZ += iz;
+      leafAnchors.forEach((a) => {
+        a.velX += ix * (0.4 + Math.random() * 0.45);
+        a.velZ += iz * (0.4 + Math.random() * 0.45);
+      });
+      hintText.classList.add('hidden');
+      if (shakeDrops) {
+        activeDrops.forEach((d) => {
+          if (d.phase === 'tip' && d.radius > 0.028 && Math.random() < 0.78) {
+            detachTipDrop(d, 0.22);
+          } else if (d.phase === 'sliding') {
+            d.speed += 0.22;
+          }
+        });
+      }
+    }
+
+    function applyMood(idx) {
+      const m = MOODS[idx];
+      moodLabel.textContent = m.name;
+      document.body.style.background = m.bg;
+      keyLight.color.setHex(m.key);
+      keyLight.intensity = m.keyInt;
+      backRimLight.color.setHex(m.rim);
+      backRimLight.intensity = m.rimInt;
+      canopyGlow.color.setHex(m.glow);
+      canopyGlow.intensity = m.glowInt;
+    }
+
+    function toggleMacroMode(forceVal) {
+      state.macroMode = typeof forceVal === 'boolean' ? forceVal : !state.macroMode;
+      macroBtn.classList.toggle('active', state.macroMode);
+      macroLabel.textContent = state.macroMode ? '全景视角' : '微距特写';
+      if (state.macroMode) {
+        state.targetRadius = 3.15;
+        state.targetPhi = 1.44;
+        state.targetLookY = 0.86;
+      } else {
+        state.targetRadius = 5.55;
+        state.targetPhi = 1.38;
+        state.targetLookY = 0.32;
+      }
+      hintText.classList.add('hidden');
+    }
+
+    swayBtn.addEventListener('click', () => {
+      const ang = Math.random() * Math.PI * 2;
+      impulseBranch(Math.cos(ang) * 2.6, Math.sin(ang) * 2.6, true);
+    });
+    mistBtn.addEventListener('click', () => sprayMistBurst());
+    macroBtn.addEventListener('click', () => toggleMacroMode());
+    moodBtn.addEventListener('click', () => {
+      state.moodIdx = (state.moodIdx + 1) % MOODS.length;
+      applyMood(state.moodIdx);
+    });
+    rainBtn.addEventListener('click', () => {
+      state.rainModeIdx = (state.rainModeIdx + 1) % RAIN_MODES.length;
+      rainLabel.textContent = RAIN_MODES[state.rainModeIdx].name;
+    });
+    soundBtn.addEventListener('click', () => {
+      state.soundOn = !state.soundOn;
+      soundBtn.classList.toggle('active', state.soundOn);
+      sndOn.style.display = state.soundOn ? '' : 'none';
+      sndOff.style.display = state.soundOn ? 'none' : '';
+      soundLabel.textContent = state.soundOn ? '雨声开' : '静音';
+      setRainAmbience(state.soundOn);
+      if (state.soundOn) playDropSound(1.0);
+    });
+    resetBtn.addEventListener('click', () => {
+      toggleMacroMode(false);
+      state.targetTheta = 0.22;
+      state.targetPhi = 1.38;
+      state.targetRadius = 5.55;
+      state.targetLookY = 0.32;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'm' || e.key === 'M') sprayMistBurst();
+      if (e.key === ' ') {
+        e.preventDefault();
+        impulseBranch((Math.random() - 0.5) * 2.5, (Math.random() - 0.5) * 2.5, true);
+      }
+    });
+
+    stage.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.controls')) return;
+      toggleMacroMode();
+    });
+
+    function updateRaycastHover(cx, cy) {
+      pointerNDC.x = (cx / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(cy / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(leafMeshes, false);
+      if (hits.length > 0) {
+        const anchor = leafAnchors[hits[0].object.userData.leafIdx];
+        const vx = Math.max(-20, Math.min(20, cx - state.prevHoverX));
+        const vy = Math.max(-20, Math.min(20, cy - state.prevHoverY));
+        const speed = Math.hypot(vx, vy);
+        if (speed > 2.5) {
+          anchor.velX += vy * 0.085;
+          anchor.velZ -= vx * 0.095;
+          state.velZ -= vx * 0.012;
+          state.velX += vy * 0.010;
+          hintText.classList.add('hidden');
+          if (speed > 11 && anchor.tipDrop && anchor.tipDrop.phase === 'tip' && anchor.tipDrop.radius > 0.032) {
+            detachTipDrop(anchor.tipDrop, 0.16);
+          }
+        }
+        stage.style.cursor = 'pointer';
+      } else {
+        stage.style.cursor = state.isDown ? 'grabbing' : 'grab';
+      }
+      state.prevHoverX = cx;
+      state.prevHoverY = cy;
+    }
+
+    function onPointerDown(e) {
+      if (e.target.closest('.controls')) return;
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      state.isDown = true;
+      state.dragged = false;
+      state.downX = cx;
+      state.downY = cy;
+      state.lastX = cx;
+      state.lastY = cy;
+      stage.classList.add('grabbing');
+    }
+
+    function onPointerMove(e) {
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      if (!state.isDown) {
+        if (!e.touches) updateRaycastHover(cx, cy);
+        return;
+      }
+      const dx = cx - state.lastX;
+      const dy = cy - state.lastY;
+      if (Math.hypot(cx - state.downX, cy - state.downY) > 6) {
+        state.dragged = true;
+        hintText.classList.add('hidden');
+      }
+      state.targetTheta -= dx * 0.0065;
+      state.targetPhi = Math.max(0.45, Math.min(2.35, state.targetPhi - dy * 0.0055));
+      state.velZ -= dx * 0.0045;
+      state.lastX = cx;
+      state.lastY = cy;
+    }
+
+    function onPointerUp(e) {
+      if (!state.isDown) return;
+      state.isDown = false;
+      stage.classList.remove('grabbing');
+      if (!state.dragged) {
+        const cx = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
+        const cy = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
+        pointerNDC.x = (cx / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(cy / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const leafHits = raycaster.intersectObjects(leafMeshes, false);
+        if (leafHits.length > 0) {
+          flickLeaf(leafAnchors[leafHits[0].object.userData.leafIdx], 1.35);
+          return;
+        }
+        const mossHits = raycaster.intersectObject(mossCoreMesh, false);
+        if (mossHits.length > 0) {
+          state.mossSquashVel -= 2.4;
+          spawnMossSplash(mossHits[0].point, 6);
+          impulseBranch((Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 1.1, false);
+          return;
+        }
+        const nx = (cx / window.innerWidth) * 2 - 1;
+        impulseBranch((Math.random() - 0.5) * 1.5, -nx * 2.2 - 0.6, true);
+      }
+    }
+
+    stage.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+    stage.addEventListener('touchstart', onPointerDown, { passive: true });
+    window.addEventListener('touchmove', onPointerMove, { passive: true });
+    window.addEventListener('touchend', onPointerUp);
+
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      state.targetRadius = Math.max(2.7, Math.min(8.2, state.targetRadius + e.deltaY * 0.0032));
+    }, { passive: false });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    let spawnTimer = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      state.time += dt;
+
+      kokedamaRoot.position.y = -0.35 + Math.sin(state.time * 0.85) * 0.045;
+      kokedamaRoot.rotation.y = Math.sin(state.time * 0.22) * 0.14;
+
+      const breezeX = Math.sin(state.time * 1.15) * 0.018 + Math.sin(state.time * 2.7) * 0.006;
+      const breezeZ = Math.cos(state.time * 0.92) * 0.022;
+      const accX = -24.0 * (state.swayX - breezeX) - 3.2 * state.velX;
+      const accZ = -24.0 * (state.swayZ - breezeZ) - 3.2 * state.velZ;
+      state.velX += accX * dt;
+      state.velZ += accZ * dt;
+      state.swayX += state.velX * dt;
+      state.swayZ += state.velZ * dt;
+
+      branchPivot.rotation.x = state.swayX * 0.42;
+      branchPivot.rotation.z = state.swayZ * 0.42;
+
+      const squashAcc = -85.0 * state.mossSquash - 7.5 * state.mossSquashVel;
+      state.mossSquashVel += squashAcc * dt;
+      state.mossSquash += state.mossSquashVel * dt;
+      const sy = 1.0 + state.mossSquash * 0.075;
+      const sxz = 1.0 - state.mossSquash * 0.038;
+      mossBall.scale.set(sxz, sy, sxz);
+
+      for (let i = 0; i < leafAnchors.length; i++) {
+        const a = leafAnchors[i];
+        const lAccX = -38.0 * a.offX - 4.6 * a.velX;
+        const lAccZ = -38.0 * a.offZ - 4.6 * a.velZ;
+        a.velX += lAccX * dt;
+        a.velZ += lAccZ * dt;
+        a.offX += a.velX * dt;
+        a.offZ += a.velZ * dt;
+
+        a.holder.rotation.x = a.baseRotX + state.swayX * 0.35 + a.offX * 0.32 + Math.sin(state.time * 2.1 + i) * 0.018;
+        a.holder.rotation.z = a.baseRotZ + state.swayZ * 0.35 + a.offZ * 0.32;
+      }
+
+      state.theta += (state.targetTheta - state.theta) * Math.min(1, dt * 6.5);
+      state.phi += (state.targetPhi - state.phi) * Math.min(1, dt * 6.5);
+      state.radius += (state.targetRadius - state.radius) * Math.min(1, dt * 5.8);
+      state.lookY += (state.targetLookY - state.lookY) * Math.min(1, dt * 5.8);
+
+      camera.position.set(
+        state.radius * Math.sin(state.phi) * Math.sin(state.theta),
+        state.lookY + state.radius * Math.cos(state.phi),
+        state.radius * Math.sin(state.phi) * Math.cos(state.theta)
+      );
+      camera.lookAt(0, state.lookY, 0);
+
+      const rainRate = RAIN_MODES[state.rainModeIdx].rate;
+      spawnTimer += dt * rainRate;
+      if (spawnTimer > 0.72 && activeDrops.length < 34) {
+        spawnTimer = 0;
+        spawnSlidingDrop(leafAnchors[Math.floor(Math.random() * leafAnchors.length)]);
+      }
+
+      const mossCenter = new THREE.Vector3(0, kokedamaRoot.position.y, 0);
+      for (let i = activeDrops.length - 1; i >= 0; i--) {
+        const d = activeDrops[i];
+
+        if (d.phase === 'sliding') {
+          const leafBoost = Math.abs(d.anchor.velX) + Math.abs(d.anchor.velZ);
+          d.u += (d.speed + (Math.abs(state.velX + state.velZ) + leafBoost) * 0.08) * dt;
+          d.side *= (1 - dt * 1.4);
+          d.mesh.position.copy(getLeafPointWorld(d.anchor, Math.min(d.u, 0.98), d.side));
+
+          let mergedMidLeaf = false;
+          for (let j = i - 1; j >= 0; j--) {
+            const other = activeDrops[j];
+            if (other.phase === 'sliding' && other.anchor === d.anchor && Math.abs(other.u - d.u) < 0.075) {
+              other.radius = Math.min(0.044, Math.cbrt(other.radius ** 3 + d.radius ** 3));
+              other.speed = Math.max(other.speed, d.speed) * 1.18;
+              other.mesh.scale.set(other.radius, other.radius * 0.72, other.radius * 1.25);
+              scene.remove(d.mesh);
+              activeDrops.splice(i, 1);
+              mergedMidLeaf = true;
+              break;
+            }
+          }
+          if (mergedMidLeaf) continue;
+
+          if (d.u >= 0.96) {
+            ensureTipDrop(d.anchor, d.radius);
+            scene.remove(d.mesh);
+            activeDrops.splice(i, 1);
+          }
+        } else if (d.phase === 'tip') {
+          const tipPos = getLeafPointWorld(d.anchor, 0.98, 0);
+          tipPos.y -= d.radius * 0.85;
+          d.mesh.position.copy(tipPos);
+          d.wobble = Math.max(0, d.wobble - dt * 3.8);
+          const wob = Math.sin(state.time * 28) * 0.14 * d.wobble;
+          const stretch = 1.0 + (d.radius / 0.058) * 0.34 + wob;
+          d.mesh.scale.set(d.radius * (1 - wob * 0.35), d.radius * stretch, d.radius * (1 - wob * 0.35));
+
+          if (d.radius >= 0.052) detachTipDrop(d, 0);
+        } else if (d.phase === 'falling') {
+          d.vel.y -= 9.2 * dt;
+          d.mesh.position.addScaledVector(d.vel, dt);
+          const speedStretch = Math.min(2.1, 1.05 + Math.abs(d.vel.y) * 0.22);
+          d.mesh.scale.set(d.radius * 0.82, d.radius * speedStretch, d.radius * 0.82);
+
+          const dist = d.mesh.position.clone().sub(mossCenter).length();
+          if (dist <= MOSS_BASE_R * 1.03) {
+            spawnMossSplash(d.mesh.position);
+            scene.remove(d.mesh);
+            activeDrops.splice(i, 1);
+          } else if (d.mesh.position.y < -2.6) {
+            scene.remove(d.mesh);
+            activeDrops.splice(i, 1);
+          }
+        }
+      }
+
+      for (let i = splashParticles.length - 1; i >= 0; i--) {
+        const sp = splashParticles[i];
+        sp.life -= dt * 2.6;
+        sp.vel.y -= 6.5 * dt;
+        sp.mesh.position.addScaledVector(sp.vel, dt);
+        sp.mesh.scale.setScalar(Math.max(0.001, sp.baseR * sp.life));
+        if (sp.life <= 0) {
+          scene.remove(sp.mesh);
+          splashParticles.splice(i, 1);
+        }
+      }
+
+      for (let i = rippleRings.length - 1; i >= 0; i--) {
+        const rr = rippleRings[i];
+        rr.life -= dt * 2.2;
+        rr.mesh.scale.setScalar(1.0 + (1.0 - rr.life) * 5.2);
+        rr.mat.opacity = Math.max(0, rr.life * 0.55);
+        if (rr.life <= 0) {
+          scene.remove(rr.mesh);
+          rr.mat.dispose();
+          rippleRings.splice(i, 1);
+        }
+      }
+
+      mistPoints.rotation.y = state.time * 0.025;
+      mistPoints.position.y = Math.sin(state.time * 0.3) * 0.15;
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>
