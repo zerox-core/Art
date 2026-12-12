@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#0b1210">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>雨庭 · 风过红枫</title>
+<style>/*css*/</style>
+</head>
+<body>
+<main id="room">
+  <img id="plate" src="data:image/png;base64,@photo@" alt="雨后的一枝日式红枫，从一颗湿润的苔玉中舒展开来">
+  <canvas id="garden" aria-label="雨庭红枫苔玉"></canvas>
+  <canvas id="rain"></canvas>
+</main>
+<div class="ui">
+  <header><h1>雨庭</h1><span>苔玉</span></header>
+  <div class="top">
+    <div id="volume">
+      <button id="audio" aria-label="开启雨声" data-tip="开启雨声" aria-pressed="false"><i data-lucide="volume-x"></i></button>
+      <input id="level" aria-label="雨量音量" type="range" min="0" max="100" value="48">
+    </div>
+    <button id="full" data-tip="全屏" aria-label="全屏"><i data-lucide="maximize"></i></button>
+  </div>
+  <div class="right">
+    <button id="wind" aria-label="拂一阵风" data-tip="拂一阵风"><i data-lucide="wind"></i></button>
+    <button id="spray" aria-label="喷雾补水" data-tip="喷雾补水"><i data-lucide="spray-can"></i></button>
+    <button id="zoom" aria-label="微距" data-tip="微距"><i data-lucide="zoom-in"></i></button>
+  </div>
+  <nav aria-label="光影">
+    <button aria-pressed="true"><i data-lucide="cloud-drizzle"></i>雨后微光</button>
+    <button aria-pressed="false"><i data-lucide="sunrise"></i>林间晨雾</button>
+    <button aria-pressed="false"><i data-lucide="sunset"></i>暮色枫红</button>
+  </nav>
+</div>
+<script>/*js*/</script>
+</body>
+</html>

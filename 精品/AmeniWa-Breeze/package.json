@@ -1,0 +1,6 @@
+{
+  "name":"ameniwa","version":"1.0.0","private":true,"type":"module",
+  "scripts":{"build":"node build.mjs"},
+  "dependencies":{"three":"0.180.0","lucide":"0.545.0","@fontsource/ma-shan-zheng":"^5.2.5","@fontsource/noto-serif-sc":"^5.2.5"},
+  "devDependencies":{"esbuild":"0.25.11","playwright-core":"1.56.1","pngjs":"7.0.0"}
+}
